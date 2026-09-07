@@ -3,15 +3,20 @@
 
 The source .typ files are PLAIN Typst documents — they contain no web-specific
 markup and compile to PDF on their own. Everything needed for the web is
-resolved here: for each page/post this generates a tiny wrapper that applies
-typst/lib/web.typ (nav, paper styling, math/diagram -> SVG, heading levels),
+resolved here: for each essay this generates a tiny wrapper that applies
+typst/lib/web.typ (header, paper styling, math/diagram -> SVG, heading levels),
 passes metadata via --input, compiles to HTML, stitches inline-math paragraphs
 back together, and injects <title>/<link> into <head>.
+
+Essays live flat in typst/essays/*.typ. Each gets a permanent URL at
+/essays/<slug>.html, and the newest one is also served as the front page.
+Adding an essay means adding a file — nothing here needs to change.
 """
 
 import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -20,11 +25,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TYPST = ROOT / "typst"
-POSTS = TYPST / "posts"
+ESSAYS = TYPST / "essays"
 OUT = ROOT / "_site"
 CSS_FILE = TYPST / "assets" / "css" / "styles.css"
 CSS_HREF = "/assets/css/styles.css"
-WRAPPER = TYPST / "__build_wrapper__.typ"
+# Per-process filename: serve.py rebuilds in its own process while you may also
+# run `python3 build.py` by hand. A single shared wrapper let one build overwrite
+# the other's intermediate file mid-compile, producing pages with the right
+# metadata but another essay's body.
+WRAPPER = TYPST / f"__build_wrapper_{os.getpid()}__.typ"
+
+# One pixel font for the whole site — chrome and body prose alike.
+FONTS_HREF = (
+    "https://fonts.googleapis.com/css2"
+    "?family=Pixelify+Sans:wght@400;500;600;700"
+    "&display=swap"
+)
 
 # Google Analytics (GA4) Measurement ID, e.g. "G-XXXXXXXXXX". Find it under
 # analytics.google.com -> Admin -> Data Streams -> your web stream. It is public
@@ -52,7 +68,7 @@ def css_href() -> str:
     stylesheet: the URL changes whenever styles.css changes."""
     digest = hashlib.sha1(CSS_FILE.read_bytes()).hexdigest()[:8]
     return f"{CSS_HREF}?v={digest}"
-# Posts are auto-discovered from typst/posts/*.typ: each carries a
+# Essays are auto-discovered from typst/essays/*.typ: each carries a
 # `#metadata((...)) <post-meta>` block that build.py reads (via `typst query`)
 # and expands into the full manifest entry written here for web.typ to read.
 POST_MANIFEST = TYPST / "_posts.json"
@@ -61,7 +77,11 @@ POST_MANIFEST = TYPST / "_posts.json"
 # <p>text</p><svg/><p>text</p>. Stitch those back into one paragraph so inline
 # math flows within the prose. Block equations live in <div class="math-block">
 # (a <div>, never a bare <svg> right after </p>), so they're left untouched.
-_INLINE_FRAME = r'<svg class="typst-frame".*?</svg>'
+# Typst <=0.14 tagged these `<svg class="typst-frame">`; 0.15 dropped the class
+# and emits a bare `<svg style="...">`, so match on the tag, not the class.
+# Block equations are safe from this: they sit inside <div class="math-block">,
+# and every pattern below requires a `</p>` immediately before the SVG.
+_INLINE_FRAME = r"<svg\b[^>]*>.*?</svg>"
 # A real block element (block equations are <div class="math-block">; also
 # headings, lists, code, etc.). Used to tell "inline math ends a paragraph before
 # a block" apart from "inline math has more prose after it".
@@ -88,6 +108,12 @@ _TALL_INLINE = 1.0
 
 
 def _align_inline(svg: str) -> str:
+    """Make a Typst inline-math SVG actually flow inside its paragraph.
+
+    Typst emits inline equations with `display: block`, which forces a line
+    break even once the paragraph is stitched back together — so that is
+    rewritten first, for every inline SVG regardless of height."""
+    svg = svg.replace("display: block", "display: inline-block", 1)
     m = _SVG_HEIGHT.search(svg)
     if not m:
         return svg
@@ -116,15 +142,24 @@ def stitch_inline_math(html: str) -> str:
     return html
 
 
-def inject_head(html: str, title: str) -> str:
+def inject_head(html: str, title: str, canonical: str = "") -> str:
     extra = (
         f"    <title>{title}</title>\n"
+        f'    <link rel="preconnect" href="https://fonts.googleapis.com">\n'
+        f'    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+        f'    <link rel="stylesheet" href="{FONTS_HREF}">\n'
         f'    <link rel="stylesheet" href="{css_href()}">\n'
         f"{ga_snippet()}"
     )
-    if "  </head>" not in html:
+    # The newest essay is served at both "/" and its permanent path; a canonical
+    # link marks the permanent one as authoritative so the two aren't read as
+    # duplicate pages.
+    if canonical:
+        extra += f'    <link rel="canonical" href="{canonical}">\n'
+    # Typst >=0.15 emits minified HTML (no indentation), so match the bare tag.
+    if "</head>" not in html:
         raise RuntimeError("expected '</head>' in Typst HTML output")
-    return html.replace("  </head>", extra + "  </head>", 1)
+    return html.replace("</head>", extra + "</head>", 1)
 
 
 def compile_wrapper(wrapper_src: str, inputs: dict) -> str:
@@ -145,10 +180,10 @@ def compile_wrapper(wrapper_src: str, inputs: dict) -> str:
         WRAPPER.unlink(missing_ok=True)
 
 
-def emit(out_rel: str, html: str, title: str) -> None:
+def emit(out_rel: str, html: str, title: str, canonical: str = "") -> None:
     dest = OUT / out_rel
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(inject_head(stitch_inline_math(html), title))
+    dest.write_text(inject_head(stitch_inline_math(html), title, canonical))
 
 
 def read_post_meta(src: Path) -> dict:
@@ -170,171 +205,85 @@ def read_post_meta(src: Path) -> dict:
     return json.loads(proc.stdout)
 
 
-def post_location(src: Path) -> tuple:
-    """Derive (section, categories) from a post's folder layout, NOT its metadata:
-        posts/<section>/<file>.typ                  -> (section, [])             standalone
-        posts/<section>/<cat>/<file>.typ            -> (section, [cat])          grouped
-        posts/<section>/<cat>/<subcat>/<file>.typ   -> (section, [cat, subcat])  nested
-    Each category is the folder name verbatim (e.g. "Deep Learning"); the index
-    renders the chain as nested bullets. Any depth is allowed."""
-    parts = src.relative_to(POSTS).parts  # (..., "file.typ")
-    folders = parts[:-1]
-    if len(folders) == 0:
-        raise RuntimeError(
-            f"{src.name}: a post must live under a section folder "
-            f"(posts/notes/... or posts/thoughts/...)"
-        )
-    section = folders[0]
-    if section not in ("thoughts", "notes"):
-        raise RuntimeError(
-            f"{src.name}: section folder must be 'notes' or 'thoughts', got {section!r}"
-        )
-    return section, list(folders[1:])
-
-
 def post_entry(src: Path, meta: dict) -> dict:
-    """Expand a post's metadata into a full manifest entry, deriving the
-    mechanical fields (url, output path, both date formats) so they can't
-    drift out of sync. section/topic come from the folder path (post_location),
-    not metadata."""
+    """Expand an essay's metadata into a full manifest entry, deriving the
+    mechanical fields (url, output path, both date formats) so they can't drift
+    out of sync. Essays live flat in typst/essays/ — no sections, no
+    categories, so the folder layout carries no meaning."""
     try:
         date = datetime.date.fromisoformat(meta["date"])
     except (KeyError, ValueError):
         raise RuntimeError(f"{src.name}: <post-meta> needs a date as YYYY-MM-DD")
-    section, categories = post_location(src)
 
     slug = meta.get("slug")
     if not slug:
         # Derive a URL-safe slug from the title: spaces -> hyphens, then drop any
         # character that isn't alnum/hyphen (e.g. "?", "(", ")", ",") so the
         # filename/URL can't break (a literal "?" would be read as a query string).
-        slug = re.sub(r"[^A-Za-z0-9-]", "", meta["title"].replace(" ", "-"))
+        slug = re.sub(r"[^a-z0-9-]", "", meta["title"].lower().replace(" ", "-"))
         slug = re.sub(r"-+", "-", slug).strip("-")
-    out_rel = f"{date:%Y/%m/%d}/{slug}.html"
+    out_rel = f"essays/{slug}.html"
     entry = {
         "src": src.relative_to(TYPST).as_posix(),
         "out": out_rel,
         "url": "/" + out_rel,
         "slug": slug,
         "title": meta["title"],
-        "section": section,
-        "author": meta.get("author", "Stone Liu"),
         "date_meta": f"{date:%d %b %Y}",
         "date_list": f"{date:%B} {date.day}, {date:%Y}",
         "_date": date.isoformat(),
     }
-    if categories:
-        entry["categories"] = categories
     if meta.get("description"):
         entry["description"] = meta["description"]
-    if meta.get("featured"):
-        entry["featured"] = True
-    if meta.get("wip"):
-        entry["wip"] = True
     return entry
 
 
 def discover_posts() -> list:
-    """Build the post manifest from typst/posts/**/*.typ (section/topic come from
-    the folder each post lives in; see post_location), newest first."""
-    srcs = [s for s in sorted(POSTS.rglob("*.typ")) if s.name != "index.typ"]
+    """Build the essay manifest from typst/essays/*.typ, newest first. Flat
+    glob (not rglob): essays don't nest, so a folder carries no meaning."""
+    srcs = sorted(ESSAYS.glob("*.typ"))
     posts = [post_entry(src, read_post_meta(src)) for src in srcs]
     posts.sort(key=lambda p: p["_date"], reverse=True)
     POST_MANIFEST.write_text(json.dumps(posts, indent=2) + "\n")
     return posts
 
 
-# An <a href> pointing at an internal page (home "/" or a "/…/x.html").
-# (The "#anchor" / query is stripped before matching.)
-_HREF = re.compile(r'<a[^>]+href="(/[^"#?]*(?:\.html)?)(?:[#?][^"]*)?"')
-_NAV = re.compile(r"<nav\b.*?</nav>", re.S)
-
-
-def build_graph(posts: list) -> None:
-    """Scan each page's compiled HTML for links to other pages and write the
-    reference graph (nodes = home + posts, directed edges = "A links to B") to
-    _site/_graph.json, consumed by the knowledge-graph renderer. The <nav> is
-    stripped first so the global nav links don't connect everything together."""
-    # Posts are the nodes; home is not included in the graph.
-    url_of = {p["url"] for p in posts}
-    nodes = [
+def render_essay(p: dict, out_rel: str, canonical: str = "") -> None:
+    """Compile one essay through lib/web.typ and write it to `out_rel`."""
+    html = compile_wrapper(
+        f'#import "/lib/web.typ": web-essay\n'
+        f"#show: web-essay\n"
+        f'#include "/{p["src"]}"\n',
         {
-            "id": p["url"],
             "title": p["title"],
-            "section": p["section"],
-            "categories": p.get("categories", []),
-        }
-        for p in posts
-    ]
-    pages = [(p["url"], OUT / p["out"]) for p in posts]
-    edges, seen = [], set()
-    for src_url, path in pages:
-        html = _NAV.sub("", path.read_text())  # drop nav so only in-content links count
-        for href in _HREF.findall(html):
-            if href in url_of and href != src_url and (src_url, href) not in seen:
-                seen.add((src_url, href))
-                edges.append({"source": src_url, "target": href})
-    (OUT / "_graph.json").write_text(
-        json.dumps({"nodes": nodes, "links": edges}, indent=2) + "\n"
+            "date": p["date_list"],
+            # `self` lets other-essays() exclude the essay you're already reading.
+            "self": p["url"],
+        },
     )
-    print(f"  (generated) -> _site/_graph.json ({len(nodes)} nodes, {len(edges)} links)")
+    emit(out_rel, html, p["title"], canonical)
+    print(f"  {p['src']} -> _site/{out_rel}")
 
 
 def build() -> None:
-    manifest = json.loads((TYPST / "pages.json").read_text())
     posts = discover_posts()
+    if not posts:
+        raise RuntimeError("no essays found — add one at typst/essays/<name>.typ")
 
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
     shutil.copytree(TYPST / "assets", OUT / "assets")
 
-    # Plain content pages (the home page).
-    for pg in manifest["pages"]:
-        html = compile_wrapper(
-            f'#import "/lib/web.typ": web-page\n'
-            f"#show: web-page\n"
-            f'#include "/{pg["src"]}"\n',
-            {"current": pg.get("current", "")},
-        )
-        emit(pg["out"], html, pg["title"])
-        print(f"  {pg['src']} -> _site/{pg['out']}")
-
-    # Section index pages: each section folder's own index.typ controls how its
-    # page (/notes.html, /thoughts.html) looks. It calls `section-list()` to drop
-    # in the post listing; everything else is the author's to lay out.
-    for section in ("thoughts", "notes"):
-        idx = POSTS / section / "index.typ"
-        if not idx.exists():
-            raise RuntimeError(f"missing section page: posts/{section}/index.typ")
-        html = compile_wrapper(
-            f'#import "/lib/web.typ": web-page\n'
-            f"#show: web-page\n"
-            f'#include "/{idx.relative_to(TYPST).as_posix()}"\n',
-            {"current": f"/{section}.html", "section": section},
-        )
-        emit(f"{section}.html", html, section)
-        print(f"  posts/{section}/index.typ -> _site/{section}.html")
-
-    # Articles.
+    # Every essay gets a permanent URL at /essays/<slug>.html, so links to it
+    # keep working no matter what gets published later.
     for p in posts:
-        html = compile_wrapper(
-            f'#import "/lib/web.typ": web-post\n'
-            f"#show: web-post\n"
-            f'#include "/{p["src"]}"\n',
-            {
-                "current": "",
-                "title": p["title"],
-                "date": p["date_meta"],
-                "author": p["author"],
-                "wip": "true" if p.get("wip") else "",
-            },
-        )
-        emit(p["out"], html, p["title"])
-        print(f"  {p['src']} -> _site/{p['out']}")
+        render_essay(p, p["out"])
 
-    # Interlinked: a reference graph of the posts.
-    build_graph(posts)
+    # The newest essay is ALSO the front page. It points its canonical link at
+    # the permanent URL above, so the two copies aren't read as duplicates.
+    newest = posts[0]
+    render_essay(newest, "index.html", canonical=newest["url"])
 
     print(f"Built site into {OUT}")
 

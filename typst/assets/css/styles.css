@@ -1,464 +1,430 @@
 /* ---------------------------------------------------------------------------
-   Tufte-flavoured theme (et-book, warm paper background, generous measure).
-   Inspired by https://edwardtufte.github.io/tufte-css/
+   stone zone — pixelated wood forest.
+
+   Japandi palette (theartofzen.org) rendered with pixel-art FORMS: zero border
+   radius anywhere, chunky 3px borders, hard offset shadows with no blur, and a
+   3px unit grid that everything snaps to. Soft earthy colour, hard edges.
+
+   Type: Pixelify Sans for chrome (site name, headings, labels), Lora for body
+   prose — a bitmap font is unreadable over a long essay.
 --------------------------------------------------------------------------- */
-@font-face {
-  font-family: "et-book";
-  src: url("https://cdn.jsdelivr.net/gh/edwardtufte/tufte-css@master/et-book/et-book-roman-line-figures/et-book-roman-line-figures.woff") format("woff");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "et-book";
-  src: url("https://cdn.jsdelivr.net/gh/edwardtufte/tufte-css@master/et-book/et-book-display-italic-old-style-figures/et-book-display-italic-old-style-figures.woff") format("woff");
-  font-weight: normal;
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
-  font-family: "et-book";
-  src: url("https://cdn.jsdelivr.net/gh/edwardtufte/tufte-css@master/et-book/et-book-bold-line-figures/et-book-bold-line-figures.woff") format("woff");
-  font-weight: bold;
-  font-style: normal;
-  font-display: swap;
+
+:root {
+  /* --- Japandi palette, verbatim --- */
+  --creamy-white: #f3f0e8;
+  --soft-stone: #e6e4e0;
+  --sage: #b9b99d;
+  --blush-sand: #e0cfc3;
+  --warm-taupe: #dfcaba;
+  --golden-straw: #dcb482;
+  --earthy-clay: #c09e85;
+  --smoky-grey: #8f837a;
+  --slate-grey: #858480;
+  --moss: #b0b9a8;
+  --forest-night: #606c5a;
+  --charcoal: #5e5e5e;
+
+  /* --- Roles --- */
+  --bg: var(--creamy-white);
+  /* Body ink: Forest Night darkened. The palette's own darkest tones sit at
+     ~5.6:1 on the cream background — fine for AA, but thin for a long essay.
+     This reads at ~9:1 while staying in the same green family. */
+  --ink: #33382f;
+  --ink-soft: var(--charcoal);
+  --accent: var(--forest-night);
+  --rule: var(--sage);
+  --wood: var(--earthy-clay);
+
+  /* --- Pixel grid --- */
+  --px: 3px;              /* one pixel-art "pixel" */
+  --border: 3px;
+  --measure: 34rem;       /* reading column */
+  /* One font for the whole site — chrome and body prose alike. --font-body is
+     an alias rather than a second stack, so nothing can drift out of sync. */
+  --font-pixel: "Pixelify Sans", ui-monospace, monospace;
+  --font-body: var(--font-pixel);
 }
 
-html { font-size: 17px; }
+/* --------------------------------------------------------------------------
+   Base
+-------------------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  font-size: 16px;
+  /* Antialiased on purpose. Unsmoothed rendering is the "truer" pixel look,
+     but it makes a full essay hard to read — smoothing softens the glyph
+     steps and buys back legibility at body size. The pixel character comes
+     from the letterforms themselves, not from aliasing. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 body {
-  background-color: #fffff8;
-  color: #111;
-  font-family: et-book, Palatino, "Palatino Linotype", "Palatino LT STD",
-    "Book Antiqua", Georgia, serif;
-  font-size: 1.4rem;
-  line-height: 1.6;
-  max-width: 1400px;
+  margin: 0;
+  padding: 0 1.5rem 6rem;
+  background-color: var(--bg);
+  /* Paper tooth: a 1px dot on a 4px grid, barely there. Keeps the cream from
+     reading as flat digital white. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23606c5a' opacity='0.07'/%3E%3C/svg%3E");
+  color: var(--ink);
+  font-family: var(--font-body);
+  /* Pixelify Sans has a small x-height and no true italic, so it needs more
+     size and more leading than a serif at the same nominal value to stay
+     comfortable over a long essay. */
+  font-size: 1.25rem;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+}
+
+/* Every image renders unsmoothed, so pixel art stays pixel art when scaled. */
+img, svg { image-rendering: pixelated; }
+
+/* --------------------------------------------------------------------------
+   Site header: identity mark + pixel treeline
+-------------------------------------------------------------------------- */
+
+.site-head {
+  max-width: var(--measure);
   margin: 0 auto;
-  padding: 3rem 12.5% 6rem;
-  -webkit-font-smoothing: antialiased;
+  padding-top: 3.5rem;
 }
 
-a { color: inherit; }
-.current { color: #aaa; }
-.underlined { text-decoration: underline; }
-
-/* Content links, Tufte-style: same ink as the text (no colour), with a clean
-   underline that skips letter descenders and sits a little lower. Hover thickens
-   it. (Nav keeps its own inherited style.) */
-.paper a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-decoration-skip-ink: auto;
-  text-underline-offset: 0.16em;
-}
-.paper a:hover {
-  text-decoration-thickness: 2px;
-}
-
-nav {
-  font-size: 1.1rem;
-  margin-bottom: 3rem;
-  padding-bottom: 0.8rem;
-  border-bottom: 1px solid rgba(17, 17, 17, 0.15);
-  position: relative;
-  z-index: 20;
-}
-nav a { margin-right: 0.7rem; }
-
-h1 {
-  font-weight: 400;
-  font-size: 3.2rem;
-  line-height: 1;
-  margin: 0 0 1.5rem;
-}
-
-/* ---- Thoughts topic index ---- */
-ul.toc {
-  list-style: disc;
-  margin: 0;
-  padding-left: 1.6rem;
-}
-ul.toc ul {
-  list-style: circle;
-  margin: 0;
-  padding-left: 1.6rem;
-}
-ul.toc li { margin: 0.4rem 0; }
-ul.toc p { margin: 0; }
-ul.toc strong { font-style: italic; font-weight: 600; }
-
-/* In-article table of contents (#toc()), auto-built from the headings. */
-.paper nav.toc-box {
-  margin: 1.5rem 0 2.5rem;
-  padding: 0.8rem 1.2rem;
-  background: #f7f5ec;
-  border: 1px solid #e4dfca;
-  border-radius: 5px;
-  font-size: 1.1rem;
-  line-height: 1.5;
-}
-.paper nav.toc-box .toc-title {
-  margin: 0 0 0.4rem;
-  font-style: italic;
-  font-weight: 600;
-}
-.paper nav.toc-box ol {
-  margin: 0;
-  padding-left: 1.5rem;
-}
-.paper nav.toc-box > ol { counter-reset: toc; list-style: none; padding-left: 0.2rem; }
-.paper nav.toc-box > ol > li {
-  counter-increment: toc;
-  margin: 0.25rem 0;
-}
-.paper nav.toc-box > ol > li::before {
-  content: counter(toc) ". ";
-  color: #8a7f55;
-}
-.paper nav.toc-box ol ol { list-style: lower-alpha; color: #555; }
-/* Typst wraps a list item's text in <p> when the item also holds a nested list;
-   keep it inline so the counter stays on the same line as the link. */
-.paper nav.toc-box li p { display: inline; margin: 0; }
-.paper nav.toc-box a { text-decoration: none; }
-.paper nav.toc-box a:hover { text-decoration: underline; }
-/* One-line italic blurb under a listed article (from <post-meta> description). */
-ul.toc .desc {
-  display: block;
-  font-size: 0.9em;
-  color: #555;
-}
-
-/* Home-page photo at the bottom. Its right edge lines up with the navbar/aside
-   right edge: the negative right margin (same calc the sidenotes use) pushes it
-   out of the 42rem column into the margin; margin-left:auto right-aligns it. */
-.home-photo {
-  float: right;
-  clear: right;
-  width: 14rem;
-  margin: 0.3rem calc(42rem - min(75vw, 1400px)) 1.2rem 0;
-}
-.home-photo img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-.home-photo figcaption {
-  margin-top: 0.4rem;
-  text-align: center;
-  font-style: italic;
-  font-size: 0.9em;
-  color: #555;
-}
-/* Narrow screens (matches the aside breakpoint): drop the float and right-align. */
-@media (max-width: 1320px) {
-  .home-photo { float: none; margin: 2rem 0 0 auto; }
-}
-
-/* ---- Article ("paper") ---- */
-.paper { max-width: 42rem; }
-.paper p { margin: 1.4rem 0; }
-.paper h1.title {
-  font-size: 3.2rem;
-  font-weight: 400;
-  line-height: 1;
-  margin: 0 0 0.4rem;
-}
-.paper .byline {
-  font-style: italic;
-  font-size: 1.4rem;
-  color: #333;
-  margin: 0 0 2.6rem;
-}
-.paper .wip-badge {
+.site-name {
   display: inline-block;
-  margin: 0 0 1rem;
-  padding: 0.25rem 0.6rem;
-  background: #fbf0d9;
-  border: 1px solid #e6c98a;
-  border-left: 3px solid #c99a3a;
-  border-radius: 4px;
-  font-size: 0.78rem;
+  font-family: var(--font-pixel);
+  font-size: 1.5rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #8a6a24;
+  letter-spacing: 0.02em;
+  color: var(--forest-night);
+  text-decoration: none;
+  /* Hard pixel shadow: no blur, offset by exactly one grid unit. */
+  text-shadow: var(--px) var(--px) 0 var(--sage);
+}
+.site-name:hover { color: var(--ink); }
+
+/* The treeline. A repeating SVG tile of pixel conifers standing on a ground
+   line, so the header sits at the edge of a wood. Decorative only. */
+.treeline {
+  height: 54px;
+  margin-top: 1.25rem;
+  background-image: url("/assets/img/treeline.svg");
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  background-size: auto 54px;
+  /* The forest floor: a hard 3px band the trees stand on. */
+  border-bottom: var(--px) solid var(--forest-night);
+}
+
+/* --------------------------------------------------------------------------
+   Article
+-------------------------------------------------------------------------- */
+
+.paper {
+  position: relative;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding-top: 3rem;
+}
+
+.paper h1.title {
+  font-family: var(--font-pixel);
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+.paper .byline {
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  color: var(--smoky-grey);
+  margin: 0 0 3rem;
+}
+
+.paper p { margin: 1.5rem 0; }
+
+/* First-line indent on continuation paragraphs. The byline is itself a <p>
+   inside .paper, so it has to be reset explicitly — otherwise the opening
+   prose paragraph would be indented too. */
+.paper p + p { text-indent: 2em; }
+.paper .byline + p { text-indent: 0; }
+
+/* Headings in the pixel font, sized down the scale. The leading pixel glyph
+   (▍) is a small forest marker rather than a bullet. */
+.paper h2, .paper h3, .paper h4 {
+  font-family: var(--font-pixel);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--accent);
 }
 .paper h2 {
-  font-style: italic;
-  font-weight: 400;
-  font-size: 2.2rem;
-  line-height: 1;
-  margin: 2.6rem 0 1rem;
+  font-size: 1.7rem;
+  margin: 3.5rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: var(--px) solid var(--rule);
 }
 .paper h3 {
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.7rem;
-  margin: 2rem 0 0.8rem;
+  font-size: 1.3rem;
+  margin: 2.5rem 0 0.75rem;
 }
-.paper ul { padding-left: 1.6rem; }
-.paper li { margin: 0.3rem 0; }
+.paper h4 {
+  font-size: 1.1rem;
+  margin: 2rem 0 0.5rem;
+  color: var(--smoky-grey);
+}
 
-/* code stays monospace */
-.paper pre {
-  font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: 0.95rem;
-  line-height: 1.45;
-  background: #f6f6ef;
-  padding: 1rem 1.2rem;
-  border-radius: 4px;
-  overflow-x: auto;
+/* Content links: wood-coloured underline that thickens on hover. No blue. */
+.paper a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--wood);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  text-decoration-skip-ink: auto;
+}
+.paper a:hover {
+  color: var(--forest-night);
+  text-decoration-thickness: 3px;
+  background: var(--warm-taupe);
+}
+
+.paper ul, .paper ol { padding-left: 1.5rem; }
+.paper li { margin: 0.4rem 0; }
+/* Pixel-square bullets instead of round dots. */
+.paper ul { list-style: none; padding-left: 1.25rem; }
+.paper ul > li::before {
+  content: "";
+  display: inline-block;
+  width: var(--px);
+  height: var(--px);
+  margin-right: 0.75rem;
+  margin-bottom: 0.25rem;
+  background: var(--earthy-clay);
+  vertical-align: middle;
+}
+
+.paper blockquote {
+  margin: 2rem 0;
+  padding: 0.5rem 0 0.5rem 1.5rem;
+  border-left: var(--border) solid var(--moss);
+  color: var(--ink-soft);
+}
+
+.paper strong { font-weight: 600; color: var(--ink); }
+
+/* Pixelify Sans ships no true italic. A browser-synthesised oblique shears
+   the pixel grid on the diagonal and looks broken, so emphasis is carried by
+   colour + weight instead. This essay leans on _emphasis_ heavily. */
+.paper em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--forest-night);
+}
+
+/* --------------------------------------------------------------------------
+   Code
+-------------------------------------------------------------------------- */
+
+.paper pre, .paper code, .paper pre * {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 .paper code {
-  font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.9em;
+  background: var(--soft-stone);
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--sage);
 }
-.paper pre * {
-  font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+.paper pre {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 2rem 0;
+  padding: 1.25rem;
+  background: var(--soft-stone);
+  border: var(--border) solid var(--forest-night);
+  /* Hard offset shadow — the pixel-art way to show depth. */
+  box-shadow: var(--px) var(--px) 0 var(--sage);
+  /* Preserve code indentation exactly as written, and render a tab as 4
+     columns rather than the browser default of 8. */
+  white-space: pre;
+  tab-size: 4;
+  overflow-x: auto;
+}
+.paper pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
 }
 
-/* ---- Margin asides: a boxed note in the right margin ---- */
-.paper { position: relative; }
+/* --------------------------------------------------------------------------
+   Margin asides
+-------------------------------------------------------------------------- */
+
 .paper aside.sidenote {
-  box-sizing: border-box;
-  float: right;
-  clear: right;
-  width: 20rem;
-  margin: 0 calc(42rem - min(75vw, 1400px)) 1.2rem 0;
-  padding: 1rem 0.95rem;
-  background: #f3f1e7;
-  border: 1px solid #ddd9c5;
-  border-left: 3px solid #b3ad8e;
-  border-radius: 4px;
-  font-size: 1.05rem;
-  line-height: 1.45;
-  color: #333;
+  padding: 1rem 1.1rem;
+  background: var(--bg);
+  border: var(--border) solid var(--moss);
+  box-shadow: var(--px) var(--px) 0 var(--sage);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
 }
-.paper aside.sidenote p { margin: 0.45rem 0; }
+.paper aside.sidenote p { margin: 0.5rem 0; }
 .paper aside.sidenote p:first-child { margin-top: 0; }
 .paper aside.sidenote p:last-child { margin-bottom: 0; }
 
-/* Home photo inside sidenote: don't float, just display inline */
-.paper aside.sidenote .home-photo {
-  float: none;
-  margin: 0 0 1rem 0;
-}
-
-/* Not enough room for a margin column (gutter < the 16rem box once the note is
-   right-aligned to the navbar): fold the note inline as a callout. */
-@media (max-width: 1320px) {
+/* Wide screens only: float the note out into the right margin. Below this the
+   note simply stays inline (the default above), which is why there is no
+   counter-rule to undo. */
+@media (min-width: 1180px) {
   .paper aside.sidenote {
-    float: none;
-    width: auto;
-    margin: 1.4rem 0;
-    border-radius: 4px;
-    font-size: 1.2rem;
+    float: right;
+    clear: right;
+    width: 15rem;
+    margin: 0.4rem -18rem 1.5rem 0;
   }
 }
 
-/* Reading list aside: grey background, minimal vertical padding */
-.paper aside.sidenote.reading-list {
-  width: 20rem;
-  margin: -2.6rem calc(42rem - min(75vw, 1400px)) 1.2rem 0;
-  padding: 0.25rem 0.75rem;
-  background: #e8e8e8;
-  border-color: #ccc;
-  border-left-color: #999;
-}
-.paper aside.sidenote.reading-list h2 {
-  margin: 0.5rem 0;
-}
-.paper aside.sidenote.reading-list ul {
-  margin: 0 0 0.5rem 0;
-  padding-left: 1.2rem;
-}
-.paper aside.sidenote.reading-list .home-photo {
-  float: none;
-  text-align: center;
-  margin: 0 auto 0.5rem;
-}
-.paper aside.sidenote.reading-list .home-photo img {
-  margin: 0 auto;
-}
+/* --------------------------------------------------------------------------
+   Definition block
+-------------------------------------------------------------------------- */
 
-/* ---- Edit: a full-width banner (like .bookmark / .update-note) marking that
-   the article was revised, tinted blue. Emitted by the `edit(...)` helper. ---- */
-.paper .edit-note {
-  margin: 1.6rem 0;
-  padding: 0.7rem 1rem;
-  background: #eef2f7;
-  border: 1px solid #d3ddea;
-  border-left: 3px solid #6f8fb8;
-  border-radius: 4px;
-  font-size: 1.05rem;
-  line-height: 1.45;
-}
-.paper .edit-note .edit-meta {
-  margin: 0 0 0.4rem;
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #6f8fb8;
-}
-.paper .edit-note .edit-body { margin: 0; }
-.paper .edit-note .edit-body p:first-child { margin-top: 0; }
-.paper .edit-note .edit-body p:last-child { margin-bottom: 0; }
-
-/* ---- Definition: a labelled term + its definition, inline in the flow ---- */
 .paper .definition {
-  margin: 1.6rem 0;
-  padding: 0.7rem 1rem;
-  background: #f1f4ee;
-  border: 1px solid #dce3d4;
-  border-left: 3px solid #7a9a6f;
-  border-radius: 4px;
+  margin: 2rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--soft-stone);
+  border: var(--border) solid var(--forest-night);
+  box-shadow: var(--px) var(--px) 0 var(--moss);
 }
 .paper .definition .def-term {
-  margin: 0 0 0.3rem;
+  font-family: var(--font-pixel);
+  font-size: 1rem;
   font-weight: 600;
-  font-style: italic;
-  color: #4f6b48;
+  margin: 0 0 0.4rem;
+  color: var(--forest-night);
 }
 .paper .definition .def-body { margin: 0; }
 .paper .definition .def-body p:first-child { margin-top: 0; }
 .paper .definition .def-body p:last-child { margin-bottom: 0; }
 
-/* ---- Q&A: a question paired with its answer, inline in the flow ---- */
-.paper .qa {
-  margin: 1.6rem 0;
-  padding: 0.7rem 1rem;
-  background: #f3f0f7;
-  border: 1px solid #ddd3e8;
-  border-left: 3px solid #8a6fb0;
-  border-radius: 4px;
-}
-.paper .qa .qa-question {
-  margin: 0 0 0.3rem;
-  font-weight: 600;
-  color: #6b4f8f;
-}
-.paper .qa .qa-answer { margin: 0; }
-.paper .qa .qa-answer p:first-child { margin-top: 0; }
-.paper .qa .qa-answer p:last-child { margin-bottom: 0; }
+/* --------------------------------------------------------------------------
+   Optional table of contents
+-------------------------------------------------------------------------- */
 
-/* ---- Update: a note that an article has been updated ---- */
-.paper .update-note {
-  margin: 1.6rem 0;
-  padding: 0.7rem 1rem;
-  background: #eef5ee;
-  border: 1px solid #c5dcc5;
-  border-left: 3px solid #6a9a6a;
-  border-radius: 4px;
-  font-size: 1.05rem;
-  line-height: 1.45;
+.paper nav.toc-box {
+  margin: 2rem 0 3rem;
+  padding: 1rem 1.25rem;
+  background: var(--bg);
+  border: var(--border) solid var(--sage);
+  font-size: 0.95rem;
+  line-height: 1.6;
 }
-.paper .update-note .update-meta {
-  margin: 0 0 0.4rem;
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #4a7a4a;
+.paper nav.toc-box .toc-title {
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+  color: var(--smoky-grey);
 }
-.paper .update-note .update-body { margin: 0; }
-.paper .update-note .update-body p:first-child { margin-top: 0; }
-.paper .update-note .update-body p:last-child { margin-bottom: 0; }
+.paper nav.toc-box ol { margin: 0; padding-left: 1.25rem; }
+.paper nav.toc-box > ol { list-style: none; padding-left: 0; counter-reset: toc; }
+.paper nav.toc-box > ol > li { counter-increment: toc; margin: 0.3rem 0; }
+.paper nav.toc-box > ol > li::before {
+  content: counter(toc) ". ";
+  font-family: var(--font-pixel);
+  color: var(--earthy-clay);
+}
+.paper nav.toc-box ol ol { list-style: square; color: var(--ink-soft); }
+/* Typst wraps a list item's text in <p> when the item also holds a nested
+   list; keep it inline so the counter stays on the same line as the link. */
+.paper nav.toc-box li p { display: inline; margin: 0; }
+.paper nav.toc-box a { text-decoration: none; color: var(--ink); }
+.paper nav.toc-box a:hover { text-decoration: underline; }
 
-/* ---- Bookmark: a "paused here to explore a related topic" / WIP marker ---- */
-.paper .bookmark {
-  margin: 1.6rem 0;
-  padding: 0.7rem 1rem;
-  background: #fbf3df;
-  border: 1px solid #ecdcae;
-  border-left: 3px solid #c99a2e;
-  border-radius: 4px;
-  /* match the annotation size of the other note boxes (asides), not body text */
-  font-size: 1.05rem;
-  line-height: 1.45;
-}
-.paper .bookmark .bookmark-meta {
-  margin: 0 0 0.4rem;
-  font-size: 0.78em;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #9a7a1e;
-}
-.paper .bookmark .bookmark-body { margin: 0; }
-.paper .bookmark .bookmark-body p:first-child { margin-top: 0; }
-.paper .bookmark .bookmark-body p:last-child { margin-bottom: 0; }
+/* --------------------------------------------------------------------------
+   Math, figures, diagrams (the only embedded SVG; build.py aligns inline ones)
+-------------------------------------------------------------------------- */
 
-/* ---- Interlinked: reference graph page (blends into the page, no chrome) ---- */
-.home-title {
-  position: fixed;
-  top: calc(3rem + 0.8rem + 3rem + 1rem);
-  left: 12.5%;
-  z-index: 10;
-  font-weight: 400;
-  font-size: 3.2rem;
-  line-height: 1;
-  margin: 0;
-  color: #111;
-  pointer-events: none;
-}
-.graph-wrap {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: transparent;
-  z-index: 0;
-}
-/* Fade the canvas toward its edges so nodes dissolve into the page instead of
-   being clipped at a hard rectangular border when zooming/panning. */
-.graph-wrap canvas {
-  display: block;
-  touch-action: none; /* the canvas handles its own pan/pinch gestures */
-  -webkit-user-select: none;
-  user-select: none;
-  position: relative;
-  z-index: 1;
-}
-
-/* math & diagrams are the only embedded SVG (build.py aligns inline ones) */
 .math-block {
   text-align: center;
-  margin: 1.8rem 0;
+  margin: 2.25rem 0;
 }
-.math-block svg.typst-frame {
+/* Typst 0.15 dropped the `typst-frame` class, so select the bare tag. */
+.math-block svg {
   max-width: 100%;
-  height: auto !important; /* override the SVG's inline height so wide figures
-                              scale down proportionally instead of overflowing */
+  /* Typst marks these display:block; centering comes from the parent. */
+  margin: 0 auto;
+  /* Override the SVG's inline height so wide figures scale down instead of
+     overflowing the column. */
+  height: auto !important;
   vertical-align: middle;
+  /* Math and vector diagrams are the one thing that SHOULD stay smooth. */
+  image-rendering: auto;
 }
 
-/* ---- Mobile responsive ---- */
-@media (max-width: 768px) {
-  body { padding: 2rem 5% 4rem; }
-  nav { font-size: 1rem; margin-bottom: 2rem; }
-  .home-title {
-    font-size: 2rem;
-    left: 5%;
-    top: calc(2rem + 0.6rem + 2rem + 0.5rem);
-  }
-  .graph-wrap {
-    height: 100vh;
-  }
-  .paper aside.sidenote {
-    float: none;
-    width: auto;
-    margin: 1.4rem 0;
-    font-size: 1rem;
-  }
-  .paper aside.sidenote.reading-list {
-    width: auto;
-    margin: 1.4rem 0;
-  }
-  .paper h1.title { font-size: 2.2rem; }
-  .paper h2 { font-size: 1.8rem; }
-  .paper h3 { font-size: 1.4rem; }
+/* --------------------------------------------------------------------------
+   More writing (renders only when a second essay exists)
+-------------------------------------------------------------------------- */
+
+.more-writing {
+  max-width: var(--measure);
+  margin: 5rem auto 0;
+  padding-top: 1.5rem;
+  border-top: var(--px) solid var(--rule);
+}
+.more-writing .more-title {
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  color: var(--smoky-grey);
+  margin: 0 0 0.75rem;
+}
+.more-writing ul { list-style: none; margin: 0; padding: 0; }
+.more-writing li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+}
+.more-writing a {
+  color: var(--ink);
+  text-decoration-color: var(--wood);
+  text-underline-offset: 0.18em;
+}
+.more-writing .date {
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  color: var(--slate-grey);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+-------------------------------------------------------------------------- */
+
+.site-foot {
+  max-width: var(--measure);
+  margin: 5rem auto 0;
+  padding-top: 1.5rem;
+  border-top: var(--px) solid var(--rule);
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  color: var(--slate-grey);
+}
+
+/* --------------------------------------------------------------------------
+   Small screens
+-------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  body { padding: 0 1.25rem 4rem; font-size: 1.0625rem; }
+  .site-head { padding-top: 2.5rem; }
+  .treeline { height: 40px; background-size: auto 40px; }
+  .paper { padding-top: 2rem; }
+  .paper h1.title { font-size: 1.875rem; }
+  .paper h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+  .paper h3 { font-size: 1.2rem; }
+  .paper .byline { margin-bottom: 2rem; }
 }

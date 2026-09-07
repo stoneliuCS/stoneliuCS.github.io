@@ -8,6 +8,7 @@ changes. Pure stdlib — no extra dependencies.
 """
 
 import http.server
+import importlib
 import os
 import threading
 import time
@@ -21,7 +22,11 @@ OUT = ROOT / "_site"
 WATCH = ROOT / "typst"
 PORT = int(os.environ.get("PORT", "8000"))
 # Files build.py generates inside typst/ — watching them would loop forever.
-EXCLUDE = {"_posts.json", "__build_wrapper__.typ"}
+# The build wrapper is named per-process (__build_wrapper_<pid>__.typ), so it
+# has to be skipped by PREFIX: an exact-name check would see every rebuild's
+# wrapper as a new file and retrigger itself endlessly.
+EXCLUDE = {"_posts.json"}
+EXCLUDE_PREFIX = "__build_wrapper"
 
 _version = 0
 _cond = threading.Condition()
@@ -46,6 +51,10 @@ RELOAD_JS = b"""<script>
 def rebuild(reason: str) -> None:
     global _version
     try:
+        # build.py is watched, but `import build` binds the module ONCE at
+        # startup — without this reload, edits to build.py would trigger a
+        # rebuild that still ran the old in-memory code.
+        importlib.reload(build)
         build.build()
     except Exception as exc:  # keep serving the last good build
         print(f"[livereload] build FAILED ({reason}): {exc}")
@@ -58,7 +67,13 @@ def rebuild(reason: str) -> None:
 
 def snapshot() -> dict:
     files = [ROOT / "build.py"]
-    files += [f for f in WATCH.rglob("*") if f.is_file() and f.name not in EXCLUDE]
+    files += [
+        f
+        for f in WATCH.rglob("*")
+        if f.is_file()
+        and f.name not in EXCLUDE
+        and not f.name.startswith(EXCLUDE_PREFIX)
+    ]
     return {f: f.stat().st_mtime for f in files}
 
 

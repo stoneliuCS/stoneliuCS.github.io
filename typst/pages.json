@@ -1,5 +1,0 @@
-{
-  "pages": [
-    { "src": "index.typ", "out": "index.html", "title": "Home", "current": "/" }
-  ]
-}
