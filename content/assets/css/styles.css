@@ -1,0 +1,482 @@
+/* ---------------------------------------------------------------------------
+   stone zone — an old oak library.
+
+   The site is a room: dark oak panelling behind, aged paper in front. Every
+   page is a sheet of parchment resting on the wood; the front page is a wall
+   of shelves you pick a book off.
+
+   Rendered with pixel-art FORMS: zero border radius anywhere, chunky 3px
+   borders, hard offset shadows with no blur, and a 3px unit grid that
+   everything snaps to. Warm worn colour, hard edges.
+
+   Type: Lora throughout. The forms are pixel-art; the letters are not,
+   because a bitmap face is unreadable over a long essay.
+--------------------------------------------------------------------------- */
+
+:root {
+  /* --- Paper: aged, foxed, never white --- */
+  --vellum: #f2ead8;
+  --parchment: #e8dcc0;
+  --linen: #d8c9a7;
+
+  /* --- Oak: the panelling, the shelves, the planks --- */
+  --oak-pale: #c49a67;
+  --oak: #a87b4c;
+  --oak-dark: #825732;
+  --walnut: #5e3f22;
+  --bark: #3a2715;
+  --pitch: #241809;
+
+  /* --- Old bindings: leather, cloth, gilt --- */
+  --oxblood: #7b382c;
+  --bottle: #374a2f;
+  --indigo: #3b4757;
+  --mustard: #bb9442;
+  --gilt: #d9bd7f;
+
+  /* --- The room: Charcoal, the dark neutral from the Japandi/zen palette.
+     Soft Stone is its light counterpart, kept for the page chrome. --- */
+  --soft-stone: #e6e4e0;
+  --charcoal: #5e5e5e;
+
+  /* --- Ink --- */
+  /* Iron-gall brown-black rather than pure black: on parchment it reads at
+     ~11:1, so it is comfortable over a long essay without looking printed
+     by a laser printer. */
+  --ink: #2b2016;
+  --ink-soft: #6b5842;
+
+  /* --- Roles --- */
+  --bg: var(--parchment);
+  --accent: var(--walnut);
+  --rule: var(--linen);
+  --wood: var(--oak);
+
+  /* --- Pixel grid --- */
+  --px: 3px;              /* one pixel-art "pixel" */
+  --border: 3px;
+  --measure: 44rem;       /* reading column */
+
+  /* --- Bookcase geometry. Mirrors the constants in build.py: --book-zone is
+     _SPINE_MAX_PX plus clearance, and the spine widths are sized so about
+     five books fill one tier at --shelf-w. --- */
+  --shelf-w: 70%;         /* the carcass, as a share of the page */
+  --shelf-max: 1100px;    /* but never wider than this */
+  --shelf-pad: 1.5rem;    /* inside the carcass, left and right */
+  --book-zone: 420px;     /* headroom a book stands in (_SPINE_MAX_PX + 20) */
+  --plank-h: 15px;        /* the board it stands on */
+  --tier-h: calc(var(--book-zone) + var(--plank-h));
+  /* Lora for everything — prose, headings, dates, spines. One family: there
+     is no chrome left on the site that would want a second. */
+  --font-body: "Lora", Georgia, "Times New Roman", serif;
+}
+
+/* --------------------------------------------------------------------------
+   Base
+-------------------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  font-size: 16px;
+  /* Antialiased on purpose. Unsmoothed rendering is the "truer" pixel look,
+     but it makes a full essay hard to read — smoothing softens the glyph
+     steps and buys back legibility at body size. The pixel character comes
+     from the letterforms themselves, not from aliasing. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  /* Top padding used to come from the site header; with that gone the page
+     would otherwise sit flush against the top of the viewport. */
+  padding: 3rem 1.5rem 6rem;
+  /* The room: one flat field of Charcoal. A dark neutral, so the lit spines
+     of the books are the brightest thing on the page. */
+  background-color: var(--charcoal);
+  color: var(--ink);
+  font-family: var(--font-body);
+  /* Lora has a generous x-height and real letterfit, so it wants less size,
+     less leading and no tracking than the bitmap face this replaced — those
+     were all compensating for glyphs that fought legibility. */
+  font-size: 1.1875rem;
+  line-height: 1.7;
+}
+
+/* Every image renders unsmoothed, so pixel art stays pixel art when scaled. */
+img, svg { image-rendering: pixelated; }
+
+/* --------------------------------------------------------------------------
+   Article
+-------------------------------------------------------------------------- */
+
+/* The way back to the shelf: an arrow and nothing else. Aligned to the left
+   edge of the page below it, sitting on the bare charcoal, so it reads as a
+   margin mark rather than part of the writing. */
+.back {
+  display: block;
+  width: min(100%, calc(var(--measure) + 5rem));
+  margin: 0 auto 1.25rem;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--vellum);
+  text-decoration: none;
+  transition: transform 0.12s steps(2), color 0.12s steps(2);
+}
+.back:hover,
+.back:focus-visible {
+  color: var(--gilt);
+  /* Slides toward where it is taking you. */
+  transform: translateX(calc(var(--px) * -2));
+}
+
+/* One long page of parchment, centred. The width grows by the padding it
+   gains, so the measure of the prose itself is unchanged. */
+.page {
+  max-width: calc(var(--measure) + 5rem);
+  margin: 0 auto;
+  padding: 3.5rem 2.5rem 4rem;
+  background-color: var(--bg);
+  /* Paper tooth: a 1px fleck on a 4px grid, barely there, so the page isn't
+     a flat field of colour. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%235e3f22' opacity='0.10'/%3E%3C/svg%3E");
+  border: var(--border) solid var(--walnut);
+  /* Hard offset shadow, no blur — the sheet sits proud of the background. */
+  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(59, 39, 21, 0.25);
+}
+
+.title {
+  font-family: var(--font-body);
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+}
+
+.byline {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  margin: 0 0 3rem;
+}
+
+/* The prose. Sheet chrome lives on .page, so what is left here is purely
+   typographic. */
+.paper p { margin: 1.5rem 0; }
+
+/* First-line indent on continuation paragraphs. The byline is itself a <p>
+   in the same flow, so it has to be reset explicitly — otherwise the opening
+   prose paragraph would be indented too. */
+.paper p + p { text-indent: 2em; }
+.paper .byline + p { text-indent: 0; }
+
+/* Headings in the pixel font, sized down the scale. The leading pixel glyph
+   (▍) is a small forest marker rather than a bullet. */
+.paper h2, .paper h3, .paper h4 {
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--accent);
+}
+.paper h2 {
+  font-size: 1.7rem;
+  margin: 3.5rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: var(--px) solid var(--rule);
+}
+.paper h3 {
+  font-size: 1.3rem;
+  margin: 2.5rem 0 0.75rem;
+}
+.paper h4 {
+  font-size: 1.1rem;
+  margin: 2rem 0 0.5rem;
+  color: var(--ink-soft);
+}
+
+/* Content links: wood-coloured underline that thickens on hover. No blue. */
+.paper a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--wood);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  text-decoration-skip-ink: auto;
+}
+.paper a:hover {
+  color: var(--walnut);
+  text-decoration-thickness: 3px;
+  background: var(--linen);
+}
+
+.paper ul, .paper ol { padding-left: 1.5rem; }
+.paper li { margin: 0.4rem 0; }
+/* Pixel-square bullets instead of round dots. */
+.paper ul { list-style: none; padding-left: 1.25rem; }
+.paper ul > li::before {
+  content: "";
+  display: inline-block;
+  width: var(--px);
+  height: var(--px);
+  margin-right: 0.75rem;
+  margin-bottom: 0.25rem;
+  background: var(--oak-dark);
+  vertical-align: middle;
+}
+
+.paper blockquote {
+  margin: 2rem 0;
+  padding: 0.5rem 0 0.5rem 1.5rem;
+  border-left: var(--border) solid var(--oak);
+  color: var(--ink-soft);
+}
+
+.paper strong { font-weight: 600; color: var(--ink); }
+
+/* Lora ships a real italic, so emphasis can finally be italic. The old rule
+   faked it with colour and weight because the bitmap face had none, and a
+   synthesised oblique sheared it on the diagonal. */
+.paper em { font-style: italic; }
+
+/* --------------------------------------------------------------------------
+   Code
+-------------------------------------------------------------------------- */
+
+.paper pre, .paper code, .paper pre * {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+.paper code {
+  font-size: 0.9em;
+  background: var(--vellum);
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--linen);
+}
+.paper pre {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 2rem 0;
+  padding: 1.25rem;
+  background: var(--vellum);
+  border: var(--border) solid var(--walnut);
+  /* Hard offset shadow — the pixel-art way to show depth. */
+  box-shadow: var(--px) var(--px) 0 var(--linen);
+  /* Preserve code indentation exactly as written, and render a tab as 4
+     columns rather than the browser default of 8. */
+  white-space: pre;
+  tab-size: 4;
+  overflow-x: auto;
+}
+.paper pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   The library: the front page. Shelves of books, one shelf per year.
+-------------------------------------------------------------------------- */
+
+/* The library page is nothing but the bookcase: a large centred piece of
+   furniture, held in the middle of the viewport. */
+body.is-library { padding: 2.5rem 1.5rem; }
+
+.library {
+  min-height: calc(100vh - 5rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The carcass: one piece of furniture holding every tier. The thick side
+   boards and the darker back panel are what make it read as a bookcase
+   rather than three planks floating on a wall. */
+.bookcase {
+  /* About 70% of the page, centred. Shrinks with the viewport, at which
+     point the tiers repack to whatever now fits. */
+  width: var(--shelf-w);
+  max-width: var(--shelf-max);
+  padding: var(--px);
+  background-color: #2f2012;
+  /* Back panel: vertical boards behind the books. Darker than the room, but
+     still warm enough to read as timber rather than a hole in the wall. */
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.5) 0 var(--px),
+    rgba(255, 255, 255, 0.035) var(--px) 66px
+  );
+  /* Oak, not walnut: against a charcoal room a walnut frame is within a
+     hair of the background's luminance and the whole case disappears. */
+  border: calc(var(--px) * 4) solid var(--oak);
+  box-shadow:
+    inset 0 0 0 var(--px) var(--bark),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Every book is one wrapping flex item. Books flow left to right and spill
+   onto the next row whenever the current one runs out of width — so the tiers
+   repack to the actual window, with no build-time guess about how many fit.
+   At least three tiers are always shown, filled or not. */
+.shelf-books {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: var(--px);
+  padding: 0 var(--shelf-pad);
+  min-height: calc(var(--tier-h) * 3);
+  /* The planks. Because every .book is exactly one tier tall, each wrapped
+     row is too — so a gradient repeating at --tier-h paints a board under
+     every row, however the books happen to reflow.
+
+     The board's top face begins exactly where the books' feet are, with no
+     dark edge above it: the spines already have a 3px dark border of their
+     own, and a second dark line under that read as a gap the books floated
+     over. The only dark band is the 3px underside, below the surface. */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--tier-h) - var(--plank-h)),
+    var(--oak) calc(var(--tier-h) - var(--plank-h)) calc(var(--tier-h) - var(--px)),
+    var(--pitch) calc(var(--tier-h) - var(--px)) var(--tier-h)
+  );
+}
+
+/* --- A book ---------------------------------------------------------------
+   The <a> is an invisible full-tier box; .spine inside it is the visible
+   book, standing on the plank at the bottom. Width and height arrive
+   per-book from build.py as --book-w / --book-h. */
+.book {
+  display: flex;
+  align-items: flex-end;
+  /* flex-basis pins the width so a crowded row can't squash the spines. */
+  flex: 0 0 var(--book-w);
+  width: var(--book-w);
+  /* One tier tall, less the board it stands on. This uniform height is what
+     keeps every wrapped row aligned with the plank gradient. */
+  height: var(--tier-h);
+  padding-bottom: var(--plank-h);
+  text-decoration: none;
+}
+
+.spine {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--book-h);
+  border: var(--border) solid var(--pitch);
+  /* Raised bands near head and tail, the way a bound leather spine has them,
+     over a fine leather grain. */
+  background-image:
+    linear-gradient(
+      to bottom,
+      transparent 0 21px,
+      rgba(0, 0, 0, 0.3) 21px 24px,
+      transparent 24px calc(100% - 24px),
+      rgba(0, 0, 0, 0.3) calc(100% - 24px) calc(100% - 21px),
+      transparent calc(100% - 21px)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.05) 0 1px,
+      rgba(0, 0, 0, 0.06) 1px 4px
+    );
+  /* Gilt hairline just inside the board edge, then the cast shadow: two hard
+     steps down and to the right, no blur, so the light reads as coming from
+     the upper left. The lower step falls across the plank and the neighbour,
+     which is what seats the book on the shelf. */
+  box-shadow:
+    inset 0 0 0 1px rgba(217, 189, 127, 0.3),
+    var(--px) var(--px) 0 rgba(0, 0, 0, 0.5),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.25);
+  /* Stepped easing, not smooth — motion on a pixel grid. */
+  transition: transform 0.12s steps(3), box-shadow 0.12s steps(3);
+}
+
+/* Title runs down the spine. vertical-rl reads top-to-bottom, so you tilt
+   your head right, which is the usual convention for English bindings. */
+.book-title {
+  writing-mode: vertical-rl;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  /* A title longer than its spine is truncated rather than allowed to spill
+     past the boards. build.py already sizes most spines to fit. */
+  max-height: calc(var(--book-h) - 3rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lift the book off the shelf a little on hover or keyboard focus. The cast
+   shadow lengthens as it rises, so the lift reads as depth rather than the
+   book simply sliding upward. */
+.book:hover .spine,
+.book:focus-visible .spine {
+  transform: translateY(-12px);
+  box-shadow:
+    inset 0 0 0 1px rgba(217, 189, 127, 0.45),
+    calc(var(--px) * 2) calc(var(--px) * 3) 0 rgba(0, 0, 0, 0.5),
+    calc(var(--px) * 3) calc(var(--px) * 5) 0 rgba(0, 0, 0, 0.25);
+}
+.book:hover,
+.book:focus-visible { z-index: 2; }
+.book:focus-visible {
+  outline: var(--px) solid var(--gilt);
+  outline-offset: var(--px);
+}
+
+/* The final book leans into the empty space beside it, pivoting on the bottom
+   corner still touching the plank. Which row it ends up on is now decided by
+   the browser, so this keys off the last book rather than a build-time flag;
+   --shelf-pad is what the lean swings into at a row's end. */
+.book:last-child .spine {
+  transform: rotate(4deg);
+  transform-origin: bottom right;
+}
+/* Picking it up stands it upright again. */
+.book:last-child:hover .spine,
+.book:last-child:focus-visible .spine {
+  transform: rotate(0deg) translateY(-12px);
+}
+
+/* Binding colourways. Dark boards take gilt lettering, pale boards take ink;
+   both pairings clear 4.5:1 at this size. */
+.book--1 .spine { background-color: var(--oxblood); }
+.book--2 .spine { background-color: var(--bottle); }
+.book--3 .spine { background-color: var(--oak-pale); }
+.book--4 .spine { background-color: var(--indigo); }
+.book--5 .spine { background-color: var(--mustard); }
+.book--6 .spine { background-color: var(--walnut); }
+
+.book--1 .book-title,
+.book--2 .book-title,
+.book--4 .book-title,
+.book--6 .book-title { color: var(--gilt); }
+
+.book--3 .book-title,
+.book--5 .book-title { color: var(--pitch); }
+
+/* --------------------------------------------------------------------------
+   Small screens
+-------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  body { padding: 0 0.75rem 4rem; font-size: 1.0625rem; }
+  /* Less inset on the page so the measure doesn't collapse on a phone. */
+  .page { padding: 2rem 1.25rem 2.5rem; }
+  .title { font-size: 1.875rem; }
+  .paper h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+  .paper h3 { font-size: 1.2rem; }
+  /* 70% of a phone is too narrow to stand books in, so the carcass takes the
+     full width there. */
+  .bookcase { width: 100%; }
+  /* Tighter margins inside the carcass so a phone still fits two books to a
+     row. Only the sides: any top padding would slide the plank gradient out
+     of step with the rows it is meant to sit under. */
+  .shelf-books { padding: 0 0.75rem; }
+}

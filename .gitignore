@@ -1,7 +1,5 @@
 _site
 .DS_Store
-typst/__build_wrapper__.typ
-typst/_posts.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

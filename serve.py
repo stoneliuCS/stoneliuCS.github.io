@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Dev server with live reload.
 
-Builds once, serves _site/, and watches the Typst sources. On any change it
-rebuilds and bumps a version counter; a tiny snippet injected into every served
-HTML page long-polls /__livereload__ and reloads the browser when the version
-changes. Pure stdlib — no extra dependencies.
+Builds once, serves _site/, and watches content/. On any change it rebuilds and
+bumps a version counter; a tiny snippet injected into every served HTML page
+long-polls /__livereload__ and reloads the browser when the version changes.
+The server itself is stdlib-only; build.py needs requirements.txt.
 """
 
 import http.server
@@ -19,14 +19,8 @@ import build
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "_site"
-WATCH = ROOT / "typst"
+WATCH = ROOT / "content"
 PORT = int(os.environ.get("PORT", "8000"))
-# Files build.py generates inside typst/ — watching them would loop forever.
-# The build wrapper is named per-process (__build_wrapper_<pid>__.typ), so it
-# has to be skipped by PREFIX: an exact-name check would see every rebuild's
-# wrapper as a new file and retrigger itself endlessly.
-EXCLUDE = {"_posts.json"}
-EXCLUDE_PREFIX = "__build_wrapper"
 
 _version = 0
 _cond = threading.Condition()
@@ -67,13 +61,7 @@ def rebuild(reason: str) -> None:
 
 def snapshot() -> dict:
     files = [ROOT / "build.py"]
-    files += [
-        f
-        for f in WATCH.rglob("*")
-        if f.is_file()
-        and f.name not in EXCLUDE
-        and not f.name.startswith(EXCLUDE_PREFIX)
-    ]
+    files += [f for f in WATCH.rglob("*") if f.is_file()]
     return {f: f.stat().st_mtime for f in files}
 
 

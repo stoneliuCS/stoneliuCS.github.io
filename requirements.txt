@@ -1,0 +1,4 @@
+# Build dependencies for build.py. Install with:
+#   pip install -r requirements.txt
+markdown-it-py>=4.0
+PyYAML>=6.0
