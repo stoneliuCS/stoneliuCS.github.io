@@ -1,73 +1,53 @@
 /* ---------------------------------------------------------------------------
-   stone zone — an old oak library.
+   stone zone — a room in a circle of firelight.
 
-   The site is a room: dark oak panelling behind, aged paper in front. Every
-   page is a sheet of parchment resting on the wood; the front page is a wall
-   of shelves you pick a book off.
+   The front page is pixel art: a small room painted at 240 x 192 "art
+   pixels" by pixelroom.py and shown at a whole-number scale (--px), so every
+   pixel stays a crisp square. The fire is the only light. It falls off in
+   dithered bands to the edge of a circle, and past that is the same night
+   the page is painted in, so the picture has no frame. The books on the
+   shelves are real links, laid over the picture in its own pixel units.
+   There are no words on it: the books' titles live in their tooltips.
 
-   Rendered with pixel-art FORMS: zero border radius anywhere, chunky 3px
-   borders, hard offset shadows with no blur, and a 3px unit grid that
-   everything snaps to. Warm worn colour, hard edges.
+   Every other page is a sheet of paper lifted off that shelf.
 
-   Type: Lora throughout. The forms are pixel-art; the letters are not,
-   because a bitmap face is unreadable over a long essay.
+   Type: Lora.
 --------------------------------------------------------------------------- */
 
 :root {
-  /* --- Paper: aged, foxed, never white --- */
-  --vellum: #f2ead8;
+  /* --- Paper --- */
+  --vellum: #f3ead9;
   --parchment: #e8dcc0;
   --linen: #d8c9a7;
 
-  /* --- Oak: the panelling, the shelves, the planks --- */
-  --oak-pale: #c49a67;
+  /* --- Wood --- */
   --oak: #a87b4c;
-  --oak-dark: #825732;
+  --oak-dark: #7a5330;
   --walnut: #5e3f22;
-  --bark: #3a2715;
-  --pitch: #241809;
 
-  /* --- Old bindings: leather, cloth, gilt --- */
-  --oxblood: #7b382c;
-  --bottle: #374a2f;
-  --indigo: #3b4757;
-  --mustard: #bb9442;
-  --gilt: #d9bd7f;
-
-  /* --- The room: Charcoal, the dark neutral from the Japandi/zen palette.
-     Soft Stone is its light counterpart, kept for the page chrome. --- */
-  --soft-stone: #e6e4e0;
-  --charcoal: #5e5e5e;
+  /* --- Bindings --- */
+  --oxblood: #73342a;
+  --juniper: #47543f;
+  --indigo: #3d4759;
+  --aubergine: #4a333a;
+  --sand: #cdb37c;
+  --amber: #b8783c;
+  --gilt: #e3c988;
 
   /* --- Ink --- */
-  /* Iron-gall brown-black rather than pure black: on parchment it reads at
-     ~11:1, so it is comfortable over a long essay without looking printed
-     by a laser printer. */
   --ink: #2b2016;
   --ink-soft: #6b5842;
 
-  /* --- Roles --- */
   --bg: var(--parchment);
   --accent: var(--walnut);
   --rule: var(--linen);
-  --wood: var(--oak);
+  --measure: 44rem;
 
-  /* --- Pixel grid --- */
-  --px: 3px;              /* one pixel-art "pixel" */
-  --border: 3px;
-  --measure: 44rem;       /* reading column */
+  /* --- The front page --- */
+  --night: rgb(11 10 20);   /* must match NIGHT in pixelroom.py */
+  --ember: #ffb36b;
+  --px: 2px;                /* screen pixels per art pixel */
 
-  /* --- Bookcase geometry. Mirrors the constants in build.py: --book-zone is
-     _SPINE_MAX_PX plus clearance, and the spine widths are sized so about
-     five books fill one tier at --shelf-w. --- */
-  --shelf-w: 70%;         /* the carcass, as a share of the page */
-  --shelf-max: 1100px;    /* but never wider than this */
-  --shelf-pad: 1.5rem;    /* inside the carcass, left and right */
-  --book-zone: 420px;     /* headroom a book stands in (_SPINE_MAX_PX + 20) */
-  --plank-h: 15px;        /* the board it stands on */
-  --tier-h: calc(var(--book-zone) + var(--plank-h));
-  /* Lora for everything — prose, headings, dates, spines. One family: there
-     is no chrome left on the site that would want a second. */
   --font-body: "Lora", Georgia, "Times New Roman", serif;
 }
 
@@ -79,150 +59,153 @@
 
 html {
   font-size: 16px;
-  /* Antialiased on purpose. Unsmoothed rendering is the "truer" pixel look,
-     but it makes a full essay hard to read — smoothing softens the glyph
-     steps and buys back legibility at body size. The pixel character comes
-     from the letterforms themselves, not from aliasing. */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
-  /* Top padding used to come from the site header; with that gone the page
-     would otherwise sit flush against the top of the viewport. */
   padding: 3rem 1.5rem 6rem;
-  /* The room: one flat field of Charcoal. A dark neutral, so the lit spines
-     of the books are the brightest thing on the page. */
-  background-color: var(--charcoal);
+  background-color: var(--night);
+  background-image: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(255, 150, 70, 0.16), rgba(255, 150, 70, 0) 70%);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-body);
-  /* Lora has a generous x-height and real letterfit, so it wants less size,
-     less leading and no tracking than the bitmap face this replaced — those
-     were all compensating for glyphs that fought legibility. */
   font-size: 1.1875rem;
   line-height: 1.7;
 }
-
-/* Every image renders unsmoothed, so pixel art stays pixel art when scaled. */
-img, svg { image-rendering: pixelated; }
 
 /* --------------------------------------------------------------------------
    Article
 -------------------------------------------------------------------------- */
 
-/* The way back to the shelf: an arrow and nothing else. Aligned to the left
-   edge of the page below it, sitting on the bare charcoal, so it reads as a
-   margin mark rather than part of the writing. */
+/* The way back to the shelf: a pixel-art arrow, drawn as one art pixel
+   (--ap square) and its copies. */
 .back {
   display: block;
   width: min(100%, calc(var(--measure) + 5rem));
-  margin: 0 auto 1.25rem;
-  font-size: 1.75rem;
-  line-height: 1;
+  margin: 0 auto 1.5rem;
+  padding: 6px 0;
   color: var(--vellum);
-  text-decoration: none;
-  transition: transform 0.12s steps(2), color 0.12s steps(2);
+  transition: transform 0.15s steps(2), color 0.15s steps(1);
 }
 .back:hover,
 .back:focus-visible {
-  color: var(--gilt);
-  /* Slides toward where it is taking you. */
-  transform: translateX(calc(var(--px) * -2));
+  color: var(--ember);
+  transform: translateX(-6px);
+  outline: none;
+}
+.back:focus-visible .back-arrow { outline: 2px solid var(--ember); outline-offset: 8px; }
+.back-arrow {
+  --ap: 3px;
+  display: block;
+  width: var(--ap);
+  height: var(--ap);
+  margin-bottom: calc(6 * var(--ap));
+  box-shadow:
+    calc(3 * var(--ap)) calc(0 * var(--ap)),
+    calc(2 * var(--ap)) calc(1 * var(--ap)),
+    calc(3 * var(--ap)) calc(1 * var(--ap)),
+    calc(1 * var(--ap)) calc(2 * var(--ap)),
+    calc(2 * var(--ap)) calc(2 * var(--ap)),
+    calc(3 * var(--ap)) calc(2 * var(--ap)),
+    calc(4 * var(--ap)) calc(2 * var(--ap)),
+    calc(5 * var(--ap)) calc(2 * var(--ap)),
+    calc(6 * var(--ap)) calc(2 * var(--ap)),
+    calc(7 * var(--ap)) calc(2 * var(--ap)),
+    calc(0 * var(--ap)) calc(3 * var(--ap)),
+    calc(1 * var(--ap)) calc(3 * var(--ap)),
+    calc(2 * var(--ap)) calc(3 * var(--ap)),
+    calc(3 * var(--ap)) calc(3 * var(--ap)),
+    calc(4 * var(--ap)) calc(3 * var(--ap)),
+    calc(5 * var(--ap)) calc(3 * var(--ap)),
+    calc(6 * var(--ap)) calc(3 * var(--ap)),
+    calc(7 * var(--ap)) calc(3 * var(--ap)),
+    calc(1 * var(--ap)) calc(4 * var(--ap)),
+    calc(2 * var(--ap)) calc(4 * var(--ap)),
+    calc(3 * var(--ap)) calc(4 * var(--ap)),
+    calc(4 * var(--ap)) calc(4 * var(--ap)),
+    calc(5 * var(--ap)) calc(4 * var(--ap)),
+    calc(6 * var(--ap)) calc(4 * var(--ap)),
+    calc(7 * var(--ap)) calc(4 * var(--ap)),
+    calc(2 * var(--ap)) calc(5 * var(--ap)),
+    calc(3 * var(--ap)) calc(5 * var(--ap)),
+    calc(3 * var(--ap)) calc(6 * var(--ap));
 }
 
-/* One long page of parchment, centred. The width grows by the padding it
-   gains, so the measure of the prose itself is unchanged. */
+/* The page: parchment in a pixel-art walnut frame (a nine-slice painted by
+   pixelroom.py, scaled 3x), with a hard drop shadow like a game window. */
 .page {
+  position: relative;
   max-width: calc(var(--measure) + 5rem);
   margin: 0 auto;
-  padding: 3.5rem 2.5rem 4rem;
+  padding: 3.5rem 3rem 4rem;
   background-color: var(--bg);
-  /* Paper tooth: a 1px fleck on a 4px grid, barely there, so the page isn't
-     a flat field of colour. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%235e3f22' opacity='0.10'/%3E%3C/svg%3E");
-  border: var(--border) solid var(--walnut);
-  /* Hard offset shadow, no blur — the sheet sits proud of the background. */
-  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(59, 39, 21, 0.25);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='3' height='3' fill='%235e3f22' opacity='0.07'/%3E%3C/svg%3E");
+  background-clip: padding-box;
+  border: 12px solid transparent;
+  border-image: url("/assets/room/frame.png") 4 / 12px stretch;
+  image-rendering: pixelated;
+  box-shadow: 9px 9px 0 rgba(0, 0, 0, 0.45);
 }
 
 .title {
-  font-family: var(--font-body);
   font-size: 2.5rem;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.01em;
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.75rem;
   color: var(--ink);
 }
 
 .byline {
-  font-family: var(--font-body);
   font-size: 0.95rem;
+  font-style: italic;
   color: var(--ink-soft);
   margin: 0 0 3rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--rule);
 }
 
-/* The prose. Sheet chrome lives on .page, so what is left here is purely
-   typographic. */
+/* Paragraphs are separated by space alone — no first-line indents — so
+   every paragraph on every page starts flush at the same edge. */
 .paper p { margin: 1.5rem 0; }
 
-/* First-line indent on continuation paragraphs. The byline is itself a <p>
-   in the same flow, so it has to be reset explicitly — otherwise the opening
-   prose paragraph would be indented too. */
-.paper p + p { text-indent: 2em; }
-.paper .byline + p { text-indent: 0; }
-
-/* Headings in the pixel font, sized down the scale. The leading pixel glyph
-   (▍) is a small forest marker rather than a bullet. */
-.paper h2, .paper h3, .paper h4 {
-  font-family: var(--font-body);
+.paper h1:not(.title), .paper h2, .paper h3, .paper h4 {
   font-weight: 600;
   line-height: 1.25;
   color: var(--accent);
 }
+.paper h1:not(.title) { font-size: 2rem; margin: 3rem 0 1rem; }
 .paper h2 {
   font-size: 1.7rem;
   margin: 3.5rem 0 1rem;
   padding-bottom: 0.5rem;
-  border-bottom: var(--px) solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
-.paper h3 {
-  font-size: 1.3rem;
-  margin: 2.5rem 0 0.75rem;
-}
-.paper h4 {
-  font-size: 1.1rem;
-  margin: 2rem 0 0.5rem;
-  color: var(--ink-soft);
-}
+.paper h3 { font-size: 1.3rem; margin: 2.5rem 0 0.75rem; }
+.paper h4 { font-size: 1.1rem; margin: 2rem 0 0.5rem; color: var(--ink-soft); }
 
-/* Content links: wood-coloured underline that thickens on hover. No blue. */
 .paper a {
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--wood);
+  text-decoration-color: var(--oak);
   text-decoration-thickness: 2px;
   text-underline-offset: 0.18em;
-  text-decoration-skip-ink: auto;
 }
-.paper a:hover {
-  color: var(--walnut);
-  text-decoration-thickness: 3px;
-  background: var(--linen);
-}
+.paper a:hover { color: var(--walnut); background: var(--linen); }
 
 .paper ul, .paper ol { padding-left: 1.5rem; }
 .paper li { margin: 0.4rem 0; }
-/* Pixel-square bullets instead of round dots. */
 .paper ul { list-style: none; padding-left: 1.25rem; }
 .paper ul > li::before {
   content: "";
   display: inline-block;
-  width: var(--px);
-  height: var(--px);
+  width: 5px;
+  height: 5px;
   margin-right: 0.75rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
+  border-radius: 50%;
   background: var(--oak-dark);
   vertical-align: middle;
 }
@@ -230,20 +213,12 @@ img, svg { image-rendering: pixelated; }
 .paper blockquote {
   margin: 2rem 0;
   padding: 0.5rem 0 0.5rem 1.5rem;
-  border-left: var(--border) solid var(--oak);
+  border-left: 2px solid var(--oak);
   color: var(--ink-soft);
 }
 
 .paper strong { font-weight: 600; color: var(--ink); }
-
-/* Lora ships a real italic, so emphasis can finally be italic. The old rule
-   faked it with colour and weight because the bitmap face had none, and a
-   synthesised oblique sheared it on the diagonal. */
 .paper em { font-style: italic; }
-
-/* --------------------------------------------------------------------------
-   Code
--------------------------------------------------------------------------- */
 
 .paper pre, .paper code, .paper pre * {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -260,223 +235,333 @@ img, svg { image-rendering: pixelated; }
   margin: 2rem 0;
   padding: 1.25rem;
   background: var(--vellum);
-  border: var(--border) solid var(--walnut);
-  /* Hard offset shadow — the pixel-art way to show depth. */
-  box-shadow: var(--px) var(--px) 0 var(--linen);
-  /* Preserve code indentation exactly as written, and render a tab as 4
-     columns rather than the browser default of 8. */
+  border: 1px solid var(--linen);
+  border-radius: 2px;
   white-space: pre;
   tab-size: 4;
   overflow-x: auto;
 }
-.paper pre code {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: inherit;
-}
+.paper pre code { background: none; border: none; padding: 0; font-size: inherit; }
 
 /* --------------------------------------------------------------------------
-   The library: the front page. Shelves of books, one shelf per year.
+   The stage: the night, and the room in it.
 -------------------------------------------------------------------------- */
 
-/* The library page is nothing but the bookcase: a large centred piece of
-   furniture, held in the middle of the viewport. */
-body.is-library { padding: 2.5rem 1.5rem; }
+body.is-library { padding: 0; background: var(--night); }
 
-.library {
-  min-height: calc(100vh - 5rem);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* The carcass: one piece of furniture holding every tier. The thick side
-   boards and the darker back panel are what make it read as a bookcase
-   rather than three planks floating on a wall. */
-.bookcase {
-  /* About 70% of the page, centred. Shrinks with the viewport, at which
-     point the tiers repack to whatever now fits. */
-  width: var(--shelf-w);
-  max-width: var(--shelf-max);
-  padding: var(--px);
-  background-color: #2f2012;
-  /* Back panel: vertical boards behind the books. Darker than the room, but
-     still warm enough to read as timber rather than a hole in the wall. */
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.5) 0 var(--px),
-    rgba(255, 255, 255, 0.035) var(--px) 66px
-  );
-  /* Oak, not walnut: against a charcoal room a walnut frame is within a
-     hair of the background's luminance and the whole case disappears. */
-  border: calc(var(--px) * 4) solid var(--oak);
-  box-shadow:
-    inset 0 0 0 var(--px) var(--bark),
-    calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.35);
-}
-
-/* Every book is one wrapping flex item. Books flow left to right and spill
-   onto the next row whenever the current one runs out of width — so the tiers
-   repack to the actual window, with no build-time guess about how many fit.
-   At least three tiers are always shown, filled or not. */
-.shelf-books {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  column-gap: var(--px);
-  padding: 0 var(--shelf-pad);
-  min-height: calc(var(--tier-h) * 3);
-  /* The planks. Because every .book is exactly one tier tall, each wrapped
-     row is too — so a gradient repeating at --tier-h paints a board under
-     every row, however the books happen to reflow.
-
-     The board's top face begins exactly where the books' feet are, with no
-     dark edge above it: the spines already have a 3px dark border of their
-     own, and a second dark line under that read as a gap the books floated
-     over. The only dark band is the 3px underside, below the surface. */
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 calc(var(--tier-h) - var(--plank-h)),
-    var(--oak) calc(var(--tier-h) - var(--plank-h)) calc(var(--tier-h) - var(--px)),
-    var(--pitch) calc(var(--tier-h) - var(--px)) var(--tier-h)
-  );
-}
-
-/* --- A book ---------------------------------------------------------------
-   The <a> is an invisible full-tier box; .spine inside it is the visible
-   book, standing on the plank at the bottom. Width and height arrive
-   per-book from build.py as --book-w / --book-h. */
-.book {
-  display: flex;
-  align-items: flex-end;
-  /* flex-basis pins the width so a crowded row can't squash the spines. */
-  flex: 0 0 var(--book-w);
-  width: var(--book-w);
-  /* One tier tall, less the board it stands on. This uniform height is what
-     keeps every wrapped row aligned with the plank gradient. */
-  height: var(--tier-h);
-  padding-bottom: var(--plank-h);
-  text-decoration: none;
-}
-
-.spine {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: var(--book-h);
-  border: var(--border) solid var(--pitch);
-  /* Raised bands near head and tail, the way a bound leather spine has them,
-     over a fine leather grain. */
-  background-image:
-    linear-gradient(
-      to bottom,
-      transparent 0 21px,
-      rgba(0, 0, 0, 0.3) 21px 24px,
-      transparent 24px calc(100% - 24px),
-      rgba(0, 0, 0, 0.3) calc(100% - 24px) calc(100% - 21px),
-      transparent calc(100% - 21px)
-    ),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.05) 0 1px,
-      rgba(0, 0, 0, 0.06) 1px 4px
-    );
-  /* Gilt hairline just inside the board edge, then the cast shadow: two hard
-     steps down and to the right, no blur, so the light reads as coming from
-     the upper left. The lower step falls across the plank and the neighbour,
-     which is what seats the book on the shelf. */
-  box-shadow:
-    inset 0 0 0 1px rgba(217, 189, 127, 0.3),
-    var(--px) var(--px) 0 rgba(0, 0, 0, 0.5),
-    calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.25);
-  /* Stepped easing, not smooth — motion on a pixel grid. */
-  transition: transform 0.12s steps(3), box-shadow 0.12s steps(3);
-}
-
-/* Title runs down the spine. vertical-rl reads top-to-bottom, so you tilt
-   your head right, which is the usual convention for English bindings. */
-.book-title {
-  writing-mode: vertical-rl;
-  font-family: var(--font-body);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  /* A title longer than its spine is truncated rather than allowed to spill
-     past the boards. build.py already sizes most spines to fit. */
-  max-height: calc(var(--book-h) - 3rem);
+.stage {
+  min-height: 100vh;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2vh 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
-/* Lift the book off the shelf a little on hover or keyboard focus. The cast
-   shadow lengthens as it rises, so the lift reads as depth rather than the
-   book simply sliding upward. */
-.book:hover .spine,
-.book:focus-visible .spine {
-  transform: translateY(-12px);
+
+/* --- The picture ----------------------------------------------------------
+   Two renders of the room at slightly different strengths of firelight,
+   stacked; the brighter one blinks on and off to make the room flicker. */
+.scene {
+  position: relative;
+  flex: none;
+  width: calc(var(--W) * var(--px));
+  height: calc(var(--H) * var(--px));
+}
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  user-select: none;
+  pointer-events: none;
+}
+.frame--a { animation: flicker 2.3s steps(1) infinite; }
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  14% { opacity: 0; }
+  22% { opacity: 1; }
+  48% { opacity: 0; }
+  53% { opacity: 1; }
+  71% { opacity: 0; }
+  86% { opacity: 1; }
+}
+
+/* Anything placed on the picture, in the room's art pixels; the picture
+   itself has a margin of (--ox, --oy) around the room. */
+.flames, .embers, .rain, .book {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+}
+
+/* Four hand-drawn frames of flame in one strip, stepped through. */
+.flames {
+  background: url("/assets/room/flames.png") 0 0 / 400% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: burn 0.5s steps(1) infinite;
+}
+@keyframes burn {
+  0% { background-position: 0 0; }
+  25% { background-position: 33.333% 0; }
+  50% { background-position: 66.667% 0; }
+  75% { background-position: 100% 0; }
+}
+
+.ember {
+  position: absolute;
+  bottom: calc(6 * var(--px));
+  width: var(--px);
+  height: var(--px);
+  background: var(--ember);
+  opacity: 0;
+  animation: ember 2.8s steps(14) infinite;
+}
+.ember--a { left: calc(5 * var(--px)); }
+.ember--b { left: calc(9 * var(--px)); animation-delay: 0.7s; animation-duration: 2.4s; }
+.ember--c { left: calc(12 * var(--px)); animation-delay: 1.5s; }
+.ember--d { left: calc(7 * var(--px)); animation-delay: 2.1s; animation-duration: 3.2s; }
+@keyframes ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8% { opacity: 1; }
+  50% { transform: translate(calc(-2 * var(--px)), calc(-12 * var(--px))); opacity: 1; }
+  100% { transform: translate(var(--px), calc(-22 * var(--px))); opacity: 0; }
+}
+
+/* Rain on the glass, clipped to the window's arch. */
+.rain {
+  border-radius: calc(var(--w) / 2 * var(--px)) calc(var(--w) / 2 * var(--px)) 0 0;
+  background: url("/assets/room/rain.png") 0 0 / calc(12 * var(--px)) calc(24 * var(--px));
+  image-rendering: pixelated;
+  animation: rain 0.45s steps(6) infinite;
+}
+@keyframes rain { to { background-position: calc(-2 * var(--px)) calc(24 * var(--px)); } }
+
+/* --- Things that stir -----------------------------------------------------
+   The cat and the painting: windows onto strips of frames (pixelroom.py),
+   frame 0 matching the room exactly, so at rest they're invisible. Each has
+   both lights stacked, the brighter one blinking with the room's own. */
+.stir {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  -webkit-tap-highlight-color: transparent;
+}
+.stir i {
+  position: absolute;
+  inset: 0;
+  background-size: calc(var(--n) * 100%) 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.stir .lit { animation: flicker 2.3s steps(1) infinite; }
+
+/* The cat wakes (ear, head, eyes), then keeps watch: tail, blink. */
+.stir--cat:hover i,
+.stir--cat.is-on i { animation: cat-wake 0.6s steps(1) forwards, cat-watch 1.8s steps(1) 0.6s infinite; }
+.stir--cat:hover .lit,
+.stir--cat.is-on .lit {
+  animation: cat-wake 0.6s steps(1) forwards, cat-watch 1.8s steps(1) 0.6s infinite,
+    flicker 2.3s steps(1) infinite;
+}
+@keyframes cat-wake {
+  0% { background-position-x: 20%; }
+  40% { background-position-x: 40%; }
+  75%, 100% { background-position-x: 60%; }
+}
+@keyframes cat-watch {
+  0% { background-position-x: 60%; }
+  30% { background-position-x: 80%; }
+  55% { background-position-x: 60%; }
+  80% { background-position-x: 100%; }
+  88% { background-position-x: 60%; }
+}
+
+/* The painting swings on its nail and settles. */
+.stir--painting:hover i,
+.stir--painting.is-on i { animation: swing 1.1s steps(1) forwards; }
+.stir--painting:hover .lit,
+.stir--painting.is-on .lit { animation: swing 1.1s steps(1) forwards, flicker 2.3s steps(1) infinite; }
+@keyframes swing {
+  0% { background-position-x: 16.667%; }
+  16% { background-position-x: 33.333%; }
+  32% { background-position-x: 50%; }
+  50% { background-position-x: 66.667%; }
+  68% { background-position-x: 83.333%; }
+  86%, 100% { background-position-x: 100%; }
+}
+
+/* --- A book ---------------------------------------------------------------
+   A spine in flat colour with a one-pixel highlight on the fire side and a
+   shadow on the other, and two gilt bands.
+   --b is how much of the firelight reaches it, from build.py. */
+.book {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  text-decoration: none;
+  background: var(--spine);
   box-shadow:
-    inset 0 0 0 1px rgba(217, 189, 127, 0.45),
-    calc(var(--px) * 2) calc(var(--px) * 3) 0 rgba(0, 0, 0, 0.5),
-    calc(var(--px) * 3) calc(var(--px) * 5) 0 rgba(0, 0, 0, 0.25);
+    inset var(--px) 0 0 color-mix(in srgb, var(--spine), white 22%),
+    inset calc(-1 * var(--px)) 0 0 color-mix(in srgb, var(--spine), black 40%);
+  filter: brightness(var(--b));
+  transition: transform 0.12s steps(2);
 }
+.book::before,
+.book::after {
+  content: "";
+  position: absolute;
+  left: var(--px);
+  right: var(--px);
+  height: var(--px);
+  background: color-mix(in srgb, var(--band), transparent 25%);
+}
+.book::before { top: calc(2 * var(--px)); }
+.book::after { bottom: calc(2 * var(--px)); }
+
 .book:hover,
-.book:focus-visible { z-index: 2; }
 .book:focus-visible {
-  outline: var(--px) solid var(--gilt);
-  outline-offset: var(--px);
+  transform: translateY(calc(-2 * var(--px)));
+  filter: brightness(1.12);
+  outline: none;
 }
+.book:focus-visible { box-shadow: 0 0 0 var(--px) var(--ember); }
 
-/* The final book leans into the empty space beside it, pivoting on the bottom
-   corner still touching the plank. Which row it ends up on is now decided by
-   the browser, so this keys off the last book rather than a build-time flag;
-   --shelf-pad is what the lean swings into at a row's end. */
-.book:last-child .spine {
-  transform: rotate(4deg);
-  transform-origin: bottom right;
-}
-/* Picking it up stands it upright again. */
-.book:last-child:hover .spine,
-.book:last-child:focus-visible .spine {
-  transform: rotate(0deg) translateY(-12px);
-}
+.book--1 { --spine: #a3392f; --band: #e9c26a; }
+.book--2 { --spine: #3d6b4a; --band: #e9c26a; }
+.book--3 { --spine: #d9b25b; --band: #6a3a1e; }
+.book--4 { --spine: #39598a; --band: #e9c26a; }
+.book--5 { --spine: #c8733a; --band: #3a1e10; }
+.book--6 { --spine: #6c4171; --band: #e9c26a; }
 
-/* Binding colourways. Dark boards take gilt lettering, pale boards take ink;
-   both pairings clear 4.5:1 at this size. */
-.book--1 .spine { background-color: var(--oxblood); }
-.book--2 .spine { background-color: var(--bottle); }
-.book--3 .spine { background-color: var(--oak-pale); }
-.book--4 .spine { background-color: var(--indigo); }
-.book--5 .spine { background-color: var(--mustard); }
-.book--6 .spine { background-color: var(--walnut); }
-
-.book--1 .book-title,
-.book--2 .book-title,
-.book--4 .book-title,
-.book--6 .book-title { color: var(--gilt); }
-
-.book--3 .book-title,
-.book--5 .book-title { color: var(--pitch); }
+/* The largest whole-number scale the window can hold. */
+/* The picture's outer rows are only night, so a little of them may fall off
+   the top and bottom of the window. */
+@media (min-width: 780px) and (min-height: 740px) { :root { --px: 3px; } }
+@media (min-width: 1040px) and (min-height: 1000px) { :root { --px: 4px; } }
 
 /* --------------------------------------------------------------------------
-   Small screens
+   Picking a book. build.py builds it as a real box in 3D, so nothing is
+   ever stretched: a spine --T wide, covers --C deep, the book --H tall (its
+   element's height), all in multiples of the art pixel --u. The box is
+   centred on its element; the spine faces the viewer to begin with.
 -------------------------------------------------------------------------- */
 
+.pick-fx { position: fixed; z-index: 50; pointer-events: none; }
+.pick-dim { inset: 0; background: var(--night); opacity: 0; }
+.pick-curtain { z-index: 51; }
+.pick-book { transform-style: preserve-3d; }
+.pb { position: absolute; top: 0; height: 100%; }
+.pb-spine, .pb-edge { left: 0; width: var(--T); }
+.pb-back, .pb-page, .pb-cover { left: calc((var(--T) - var(--C)) / 2); width: var(--C); }
+
+.pb-spine {
+  transform: translateZ(calc(var(--C) / 2));
+  background: var(--spine);
+  box-shadow:
+    inset var(--u) 0 0 color-mix(in srgb, var(--spine), white 22%),
+    inset calc(-1 * var(--u)) 0 0 color-mix(in srgb, var(--spine), black 40%);
+}
+.pb-spine::before,
+.pb-spine::after {
+  content: "";
+  position: absolute;
+  left: var(--u);
+  right: var(--u);
+  height: var(--u);
+  background: color-mix(in srgb, var(--band), transparent 25%);
+}
+.pb-spine::before { top: calc(2 * var(--u)); }
+.pb-spine::after { bottom: calc(2 * var(--u)); }
+
+.pb-back {
+  transform: rotateY(-90deg) translateZ(calc(var(--T) / 2));
+  background: color-mix(in srgb, var(--spine), black 25%);
+}
+/* The fore-edge: the block of page ends opposite the spine. */
+.pb-edge {
+  transform: rotateY(180deg) translateZ(calc(var(--C) / 2));
+  background: repeating-linear-gradient(90deg, #e9dcbc 0 var(--u), #cbb98f var(--u) calc(2 * var(--u)));
+  box-shadow: inset 0 0 0 var(--u) var(--spine);
+}
+
+/* Pages: parchment with lines of "text" as rows of ink pixels. */
+.pb-page,
+.pb-in {
+  background:
+    repeating-linear-gradient(to bottom, rgb(60 40 24 / 0.55) 0 var(--u), transparent var(--u) calc(3 * var(--u)))
+      calc(3 * var(--u)) calc(5 * var(--u)) / calc(100% - 6 * var(--u)) calc(100% - 9 * var(--u)) no-repeat,
+    #eadfc4;
+  box-shadow: inset 0 0 0 var(--u) #c9b68c;
+}
+.pb-page { transform: rotateY(90deg) translateZ(calc(var(--T) / 2 - var(--u))); }
+
+/* The front cover, hinged at the spine (build.py swings it open). Outside:
+   the binding, a gold double frame and a square boss. Inside: a page. */
+.pb-cover {
+  transform-style: preserve-3d;
+  transform: rotateY(90deg) translateZ(calc(var(--T) / 2));
+}
+.pb-out, .pb-in { position: absolute; inset: 0; backface-visibility: hidden; }
+.pb-in { transform: rotateY(180deg); }
+.pb-out {
+  background: var(--spine);
+  box-shadow: inset calc(-1 * var(--u)) 0 0 color-mix(in srgb, var(--spine), black 40%);
+}
+.pb-out::before {
+  content: "";
+  position: absolute;
+  inset: calc(3 * var(--u));
+  border: var(--u) solid var(--band);
+  outline: var(--u) solid color-mix(in srgb, var(--band), transparent 40%);
+  outline-offset: var(--u);
+}
+.pb-out::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  margin: calc(-3 * var(--u)) 0 0 calc(-3 * var(--u));
+  background: var(--band);
+  box-shadow: inset 0 0 0 var(--u) color-mix(in srgb, var(--band), black 30%),
+    inset 0 0 0 calc(2 * var(--u)) var(--spine);
+}
+
+.arriving .page,
+.arriving .back { animation: page-in 0.5s steps(4) both; }
+@keyframes page-in {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame--a, .flames, .ember, .rain, .stir i { animation: none !important; }
+  .ember { display: none; }
+}
+
 @media (max-width: 640px) {
-  body { padding: 0 0.75rem 4rem; font-size: 1.0625rem; }
-  /* Less inset on the page so the measure doesn't collapse on a phone. */
-  .page { padding: 2rem 1.25rem 2.5rem; }
+  body { padding: 1rem 0.75rem 4rem; font-size: 1.0625rem; }
+  body.is-library { padding: 0; }
+  .page { padding: 2rem 1.25rem 2.5rem; border-width: 8px; border-image-width: 8px; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45); }
   .title { font-size: 1.875rem; }
   .paper h2 { font-size: 1.4rem; margin-top: 2.5rem; }
   .paper h3 { font-size: 1.2rem; }
-  /* 70% of a phone is too narrow to stand books in, so the carcass takes the
-     full width there. */
-  .bookcase { width: 100%; }
-  /* Tighter margins inside the carcass so a phone still fits two books to a
-     row. Only the sides: any top padding would slide the plank gradient out
-     of step with the rows it is meant to sit under. */
-  .shelf-books { padding: 0 0.75rem; }
 }

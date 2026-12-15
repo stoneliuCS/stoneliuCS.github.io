@@ -47,7 +47,9 @@ def rebuild(reason: str) -> None:
     try:
         # build.py is watched, but `import build` binds the module ONCE at
         # startup — without this reload, edits to build.py would trigger a
-        # rebuild that still ran the old in-memory code.
+        # rebuild that still ran the old in-memory code. pixelroom first, since
+        # build holds a reference to it.
+        importlib.reload(build.pixelroom)
         importlib.reload(build)
         build.build()
     except Exception as exc:  # keep serving the last good build
@@ -60,7 +62,7 @@ def rebuild(reason: str) -> None:
 
 
 def snapshot() -> dict:
-    files = [ROOT / "build.py"]
+    files = [ROOT / "build.py", ROOT / "pixelroom.py"]
     files += [f for f in WATCH.rglob("*") if f.is_file()]
     return {f: f.stat().st_mtime for f in files}
 
