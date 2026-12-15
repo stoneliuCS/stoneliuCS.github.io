@@ -5,7 +5,8 @@
    pixels" by pixelroom.py and shown at a whole-number scale (--px), so every
    pixel stays a crisp square. The fire is the only light. It falls off in
    dithered bands to the edge of a circle, and past that is the same night
-   the page is painted in, so the picture has no frame. The books on the
+   the page is painted in, so the picture has no frame. (The pool of light
+   is centred on the fire, not on the picture; see pixelroom.lux.) The books on the
    shelves are real links, laid over the picture in its own pixel units.
    There are no words on it: the books' titles live in their tooltips.
 
@@ -67,7 +68,9 @@ body {
   margin: 0;
   padding: 3rem 1.5rem 6rem;
   background-color: var(--night);
-  background-image: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(255, 150, 70, 0.16), rgba(255, 150, 70, 0) 70%);
+  background-image:
+    radial-gradient(ellipse 90% 75% at 0% 100%, rgba(255, 128, 48, 0.34), rgba(255, 128, 48, 0) 70%),
+    radial-gradient(ellipse 40% 30% at 0% 100%, rgba(255, 180, 90, 0.3), rgba(255, 180, 90, 0) 70%);
   background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-body);
@@ -133,25 +136,287 @@ body {
     calc(3 * var(--ap)) calc(6 * var(--ap));
 }
 
-/* The page: parchment in a pixel-art walnut frame (a nine-slice painted by
-   pixelroom.py, scaled 3x), with a hard drop shadow like a game window. */
-.page {
-  position: relative;
-  max-width: calc(var(--measure) + 5rem);
-  margin: 0 auto;
-  padding: 3.5rem 3rem 4rem;
-  background-color: var(--bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='3' height='3' fill='%235e3f22' opacity='0.07'/%3E%3C/svg%3E");
-  background-clip: padding-box;
-  border: 12px solid transparent;
-  border-image: url("/assets/room/frame.png") 4 / 12px stretch;
+/* --- Reading in the room ------------------------------------------------------
+   You're standing at the side table by the fire. Behind: the room itself,
+   brought closer (--room-px, set by _READ_JS) and a little dimmer than the
+   book in front of you. Then the table's top, and the mug. Then the book,
+   open, lying back on the table: its cover in the book's own colour from
+   the shelf (--spine, from .book--N), two leaves of parchment curving into
+   the binding, a stack of page edges, a hard shadow. */
+body.is-essay {
+  padding: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--night);
+}
+.reading-room {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.backdrop {
+  --px: var(--room-px, 6px);
+  position: absolute;
+  width: calc(var(--W) * var(--px));
+  height: calc(var(--H) * var(--px));
+}
+.tabletop {
+  --tp: var(--table-px, 8px);
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(200 * var(--tp));
+  height: calc(50 * var(--tp));
+  transform: translateX(-50%);
+  background: url("/assets/room/tabletop.png") 0 0 / 100% 100%;
   image-rendering: pixelated;
-  box-shadow: 9px 9px 0 rgba(0, 0, 0, 0.45);
+}
+
+.open-book {
+  --u: var(--room-px, 6px);       /* the room's art pixel */
+  position: fixed;
+  z-index: 2;
+  left: 58%;
+  top: 50%;
+  width: min(760px, 50vw);
+  height: min(62vh, 620px);
+  font-family: "Pixelify Sans", var(--font-body);
+  transform: translate(-50%, -50%);
+  /* The book itself, everything but the words, is drawn by _READ_JS into
+     the two .lit canvases behind them, in the room's light: the borders
+     here only make room for the fold, the page stack and the cover
+     (pixelroom.BOOK_FRAME, in art pixels). */
+  border: solid transparent;
+  border-width: calc(2 * var(--u)) calc(2 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u));
+}
+/* The book, lit (see _READ_JS): the dimmer frame of the fire's flicker,
+   and over it the brighter one, fading in and out on the room's clock. */
+.open-book .lit {
+  position: absolute;
+  z-index: -1;
+  left: calc(-6 * var(--u));
+  top: calc(-2 * var(--u));
+  width: calc(100% + 8 * var(--u));
+  height: calc(100% + 12 * var(--u));
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.desk-mug .lit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.lit--a { animation: flicker 1.6s ease-in-out infinite; }
+/* Its shadow on the table, thrown away from the fire. */
+.open-book .lit--b { filter: drop-shadow(calc(4 * var(--u)) calc(2 * var(--u)) 0 rgba(11, 10, 20, 0.55)); }
+.leaf {
+  position: relative;
+  min-height: 0;
+}
+.leaf--left {
+  padding: 2rem 2.25rem 1rem;
+  border-bottom: 2px dotted rgba(94, 63, 34, 0.25);
+}
+.leaf--right {
+  padding: 1.25rem 2.25rem 2.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 1.12rem;
+  line-height: 1.65;
+  scrollbar-width: thin;
+  scrollbar-color: var(--oak) transparent;
+}
+.open-book .title { font-size: 36px; line-height: 42px; margin: 0 0 6px; }
+.open-book .byline { font-size: 15px; line-height: 24px; margin: 0; padding: 0; border: 0; color: #4a3a2a; }
+.open-book .paper p,
+.leaf--right p { margin: 1.1rem 0; }
+.leaf--right > :first-child { margin-top: 0; }
+.open-book .paper pre, .open-book .paper code { font-family: inherit; }
+/* The page's window, and the essay laid out behind it as a row of pages
+   (one column each) that _TURN_JS slides along. */
+.pages {
+  position: absolute;
+  inset: 2rem 2.25rem 3rem;
+  overflow: hidden;
+}
+.flow {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  column-fill: auto;
+  /* Whole pixels throughout, so every line sits on the pixel grid and the
+     words never blur or creep as the page moves. Held back until the font
+     has arrived, so they're laid out once, in it. */
+  font-size: 18px;
+  line-height: 30px;
+  visibility: hidden;
+}
+.is-set .flow { visibility: visible; }
+.flow > :first-child { margin-top: 0; }
+.flow h2, .flow h3, .flow h4 { break-after: avoid; }
+.flow pre, .flow blockquote, .flow figure, .flow img { break-inside: avoid; }
+.flow img { max-width: 100%; }
+.opening {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px dotted rgba(94, 63, 34, 0.25);
+}
+.flow p { margin: 0 0 18px; }
+.open-book .flow p { margin: 0 0 18px; }
+.open-book .flow .byline { margin: 0; }
+
+/* Where you are, at the foot of the page. */
+.folio {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0.85rem;
+  margin: 0;
+  padding: 0 2.25rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+/* The page's edges turn it: a strip down each side, with a pixel arrow
+   that shows when pointed at. Gone at the first and last pages. */
+.turn {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  width: 12%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--oak-dark);
+  font: 600 1.4rem "Pixelify Sans", monospace;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.turn--prev { left: 0; }
+.turn--next { right: 0; }
+.turn::after { opacity: 0; transition: opacity 0.15s steps(2); }
+.turn--prev::after { content: "\25C0"; }
+.turn--next::after { content: "\25B6"; }
+.turn:hover::after,
+.turn:focus-visible::after { opacity: 0.8; }
+.turn:focus-visible { outline: none; }
+.at-first .turn--prev,
+.at-last .turn--next { display: none; }
+
+/* The sheet of a page turn: paper, darker toward the binding it swings
+   round. Over one half of a spread (it folds in toward the binding, or
+   opens out from it), or over the whole of a single page. */
+.turn-sheet {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.turn-sheet--right {
+  left: 50%;
+  right: 0;
+  transform-origin: left;
+  background: linear-gradient(to right, rgba(60, 44, 30, 0.45), transparent 12%), var(--leaf, rgb(160, 140, 108));
+}
+.turn-sheet--left {
+  left: 0;
+  right: 50%;
+  transform-origin: right;
+  background: linear-gradient(to left, rgba(60, 44, 30, 0.45), transparent 12%), var(--leaf, rgb(160, 140, 108));
+}
+/* The pixel page: drawn frame by frame at the room's pixel size. */
+.turn-px {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.turn-sheet--all {
+  inset: 0;
+  background: linear-gradient(to right,
+    rgba(96, 70, 44, 0.9), rgb(186, 166, 128) 10%, rgb(198, 180, 142) 50%,
+    rgb(186, 166, 128) 90%, rgba(96, 70, 44, 0.9));
+}
+/* On a spread the folio sits at the foot of the right-hand page, clear of
+   the shadow down the binding. */
+.is-spread .folio { left: 50%; text-align: right; }
+
+/* The mug on the table, beside the book, toward the fire, steaming. */
+.desk-mug {
+  --mp: var(--room-px, 6px);
+  position: absolute;
+  left: 10vw;
+  top: 40vh;
+  width: calc(34 * var(--mp));
+  height: calc(36 * var(--mp));
+  filter: drop-shadow(calc(2 * var(--mp)) var(--mp) 0 rgba(11, 10, 20, 0.55));
+}
+.desk-mug i {
+  position: absolute;
+  left: calc(12 * var(--mp));
+  top: calc(6 * var(--mp));
+  width: var(--mp);
+  height: calc(2 * var(--mp));
+  background: rgba(240, 232, 220, 0.75);
+  opacity: 0;
+  animation: mug-steam 3s steps(10) infinite;
+}
+.desk-mug i:nth-child(2) { left: calc(8 * var(--mp)); animation-delay: 1s; }
+.desk-mug i:nth-child(3) { left: calc(5 * var(--mp)); animation-delay: 2s; }
+@keyframes mug-steam {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 1; }
+  45% { transform: translate(var(--mp), calc(-5 * var(--mp))); }
+  75% { transform: translate(calc(-1 * var(--mp)), calc(-9 * var(--mp))); opacity: 0.6; }
+  100% { transform: translate(0, calc(-13 * var(--mp))); opacity: 0; }
+}
+
+/* The arrow is drawn as shadows of one small square, outside the link's own
+   box, so the link is given a box the size of the arrow (and then some) to
+   be clicked or tapped anywhere on it. */
+body.is-essay .back {
+  position: fixed;
+  z-index: 41;
+  top: 0.5rem;
+  left: 0.5rem;
+  width: 48px;
+  height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+/* A phone: one leaf, the title at its head, the essay scrolling beneath;
+   the book takes nearly the whole screen, and lies back a little less. */
+@media (max-width: 819px) {
+  .open-book {
+    --u: 4px;
+    width: 92vw;
+    height: 76dvh;
+  }
+  .pages { inset: 20px 18px 42px; }
+  .flow { font-size: 17px; line-height: 28px; }
+  .turn { width: 16%; }
+  .open-book .title { font-size: 28px; line-height: 34px; }
+  .desk-mug { display: none; }
+}
+
+.title { font-size: 2rem; }
 }
 
 .title {
-  font-size: 2.5rem;
-  font-weight: 700;
+  font-family: "Pixelify Sans", var(--font-body);
+  font-size: 2.6rem;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: 0.01em;
   margin: 0 0 0.75rem;
@@ -159,8 +424,8 @@ body {
 }
 
 .byline {
+  font-family: "Pixelify Sans", var(--font-body);
   font-size: 0.95rem;
-  font-style: italic;
   color: var(--ink-soft);
   margin: 0 0 3rem;
   padding-bottom: 2rem;
@@ -243,6 +508,55 @@ body {
 }
 .paper pre code { background: none; border: none; padding: 0; font-size: inherit; }
 
+/* --- Reading by the fire ------------------------------------------------------
+   The hearth is just off the bottom-left corner of the screen. Two layers
+   over the whole page (they let every click through): one multiplies a
+   falloff onto everything, warm and full near the fire, dimmer and bluer
+   toward the far corner, so the paper is lit from one side; the other adds
+   the fire's glow and breathes with the room's flicker. Embers drift up out
+   of the corner. */
+.hearthlight,
+.hearthlight::before {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.hearthlight {
+  z-index: 40;
+  background: radial-gradient(ellipse 120% 110% at 0% 100%,
+    rgb(255, 236, 204) 0%, rgb(236, 206, 172) 38%, rgb(196, 168, 150) 78%, rgb(150, 130, 132) 100%);
+  mix-blend-mode: multiply;
+}
+.hearthlight::before {
+  content: "";
+  background: radial-gradient(ellipse 70% 60% at 0% 100%,
+    rgba(255, 150, 60, 0.30), rgba(255, 150, 60, 0.12) 45%, rgba(255, 150, 60, 0) 75%);
+  mix-blend-mode: screen;
+  animation: flicker 1.6s ease-in-out infinite;
+}
+.hearthlight i {
+  position: absolute;
+  bottom: -8px;
+  left: 4vw;
+  width: 4px;
+  height: 4px;
+  background: var(--ember);
+  mix-blend-mode: normal;
+  opacity: 0;
+  animation: drift 5.5s steps(22) infinite;
+}
+.hearthlight i:nth-child(2) { left: 9vw; animation-delay: 1.1s; animation-duration: 6.5s; }
+.hearthlight i:nth-child(3) { left: 2vw; animation-delay: 2.4s; }
+.hearthlight i:nth-child(4) { left: 14vw; animation-delay: 3.3s; animation-duration: 7s; }
+.hearthlight i:nth-child(5) { left: 6vw; animation-delay: 4.4s; animation-duration: 6s; }
+@keyframes drift {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 1; }
+  35% { transform: translate(16px, -22vh); }
+  65% { transform: translate(-6px, -40vh); opacity: 0.8; }
+  100% { transform: translate(24px, -58vh); opacity: 0; }
+}
+
 /* --------------------------------------------------------------------------
    The stage: the night, and the room in it.
 -------------------------------------------------------------------------- */
@@ -258,6 +572,43 @@ body.is-library { padding: 0; background: var(--night); }
   justify-content: center;
   padding: 2vh 0;
 }
+
+/* Phones: the stage becomes a window onto the room, which _ZOOM_JS moves
+   and scales under the fingers. */
+.stage--zoom {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  display: block;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.stage--zoom .scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.zoom-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 7;
+  margin: 0;
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  background: #1c1418;
+  color: #f3e3c3;
+  font-family: "Pixelify Sans", ui-monospace, monospace;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 -2px 0 #b9824c, 0 2px 0 #6a3f24, -2px 0 0 #b9824c, 2px 0 0 #6a3f24;
+  animation: hint 4.2s steps(1) forwards;
+}
+@keyframes hint { 0% { opacity: 0; } 5% { opacity: 1; } 85% { opacity: 1; } 92% { opacity: 0.5; } 100% { opacity: 0; } }
 
 .visually-hidden {
   position: absolute;
@@ -287,15 +638,38 @@ body.is-library { padding: 0; background: var(--night); }
   user-select: none;
   pointer-events: none;
 }
-.frame--a { animation: flicker 2.3s steps(1) infinite; }
+.frame--a { animation: flicker 1.6s ease-in-out infinite; }
+/* Reading, the light holds steady: the fire burns on, but nothing on the
+   table or the floor rises and falls with it. */
+body.is-essay .frame--a,
+body.is-essay .lit--a { animation: none; }
+/* The fire's own rhythm: how strongly it burns in each of the flames' eight
+   frames (FLICKER in pixelroom.py), faded through smoothly. Everything lit
+   by the fire runs on it, for exactly as long as the flames take to cycle,
+   so the light rises and falls with the flames. */
 @keyframes flicker {
-  0%, 100% { opacity: 1; }
-  14% { opacity: 0; }
-  22% { opacity: 1; }
-  48% { opacity: 0; }
-  53% { opacity: 1; }
-  71% { opacity: 0; }
-  86% { opacity: 1; }
+  0% { opacity: 1.0; }
+  12.5% { opacity: 0.6; }
+  25% { opacity: 0.85; }
+  37.5% { opacity: 0.4; }
+  50% { opacity: 0.7; }
+  62.5% { opacity: 0.95; }
+  75% { opacity: 0.5; }
+  87.5% { opacity: 0.8; }
+  100% { opacity: 1.0; }
+}
+/* The same for the books, which are drawn on the page rather than painted
+   into the picture. */
+@keyframes book-flicker {
+  0% { filter: brightness(calc(var(--b) * 1.000)); }
+  12.5% { filter: brightness(calc(var(--b) * 0.944)); }
+  25% { filter: brightness(calc(var(--b) * 0.979)); }
+  37.5% { filter: brightness(calc(var(--b) * 0.916)); }
+  50% { filter: brightness(calc(var(--b) * 0.958)); }
+  62.5% { filter: brightness(calc(var(--b) * 0.993)); }
+  75% { filter: brightness(calc(var(--b) * 0.930)); }
+  87.5% { filter: brightness(calc(var(--b) * 0.972)); }
+  100% { filter: brightness(calc(var(--b) * 1.000)); }
 }
 
 /* Anything placed on the picture, in the room's art pixels; the picture
@@ -310,16 +684,11 @@ body.is-library { padding: 0; background: var(--night); }
 
 /* Four hand-drawn frames of flame in one strip, stepped through. */
 .flames {
-  background: url("/assets/room/flames.png") 0 0 / 400% 100% no-repeat;
+  background: url("/assets/room/flames.png") 0 0 / 800% 100% no-repeat;
   image-rendering: pixelated;
-  animation: burn 0.5s steps(1) infinite;
+  animation: burn 1.6s steps(8) infinite;
 }
-@keyframes burn {
-  0% { background-position: 0 0; }
-  25% { background-position: 33.333% 0; }
-  50% { background-position: 66.667% 0; }
-  75% { background-position: 100% 0; }
-}
+@keyframes burn { to { background-position: 114.2857% 0; } }   /* 8 frames: 8/7 of the way */
 
 .ember {
   position: absolute;
@@ -369,7 +738,7 @@ body.is-library { padding: 0; background: var(--night); }
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
-.stir .lit { animation: flicker 2.3s steps(1) infinite; }
+.stir .lit { animation: flicker 1.6s ease-in-out infinite; }
 
 /* The cat wakes (ear, head, eyes), then keeps watch: tail, blink. */
 .stir--cat:hover i,
@@ -377,7 +746,7 @@ body.is-library { padding: 0; background: var(--night); }
 .stir--cat:hover .lit,
 .stir--cat.is-on .lit {
   animation: cat-wake 0.6s steps(1) forwards, cat-watch 1.8s steps(1) 0.6s infinite,
-    flicker 2.3s steps(1) infinite;
+    flicker 1.6s ease-in-out infinite;
 }
 @keyframes cat-wake {
   0% { background-position-x: 20%; }
@@ -396,7 +765,7 @@ body.is-library { padding: 0; background: var(--night); }
 .stir--painting:hover i,
 .stir--painting.is-on i { animation: swing 1.1s steps(1) forwards; }
 .stir--painting:hover .lit,
-.stir--painting.is-on .lit { animation: swing 1.1s steps(1) forwards, flicker 2.3s steps(1) infinite; }
+.stir--painting.is-on .lit { animation: swing 1.1s steps(1) forwards, flicker 1.6s ease-in-out infinite; }
 @keyframes swing {
   0% { background-position-x: 16.667%; }
   16% { background-position-x: 33.333%; }
@@ -405,6 +774,233 @@ body.is-library { padding: 0; background: var(--night); }
   68% { background-position-x: 83.333%; }
   86%, 100% { background-position-x: 100%; }
 }
+
+/* --- Steam off the mug ------------------------------------------------------
+   Three wisps, each a single pale pixel that rises, drifts and thins out,
+   one after another. */
+.steam {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: var(--px);
+  height: var(--px);
+  pointer-events: none;
+}
+.steam i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--px);
+  height: calc(2 * var(--px));
+  background: rgba(236, 226, 214, 0.8);
+  opacity: 0;
+  animation: steam 2.7s steps(9) infinite;
+}
+.steam i:nth-child(2) { animation-delay: 0.9s; left: var(--px); }
+.steam i:nth-child(3) { animation-delay: 1.8s; left: calc(-1 * var(--px)); }
+@keyframes steam {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  40% { transform: translate(var(--px), calc(-4 * var(--px))); }
+  70% { transform: translate(0, calc(-7 * var(--px))); opacity: 0.6; }
+  100% { transform: translate(calc(-1 * var(--px)), calc(-11 * var(--px))); opacity: 0; }
+}
+
+/* --- The hanging spider ---------------------------------------------------
+   It lets itself down on a thread from the web under the top shelf, pauses,
+   and hauls itself back up, a pixel at a time. Pointed at (or tapped), it
+   scurries straight back up and waits there a moment. The thread is the
+   box's left edge; the sprite rides its bottom. */
+.spider {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: calc(5 * var(--px));
+  height: calc(var(--drop) * var(--px));
+  padding-bottom: calc(4 * var(--px));
+  animation: dangle 9s steps(1) infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+.spider::before {
+  content: "";
+  position: absolute;
+  left: calc(2 * var(--px));
+  top: 0;
+  bottom: calc(4 * var(--px));
+  width: var(--px);
+  background: rgba(200, 196, 214, 0.35);
+}
+.spider i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(5 * var(--px));
+  height: calc(4 * var(--px));
+  background: url("/assets/room/spider.png") 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+@keyframes dangle {
+  0%, 100% { height: calc(2 * var(--px)); }
+  6%  { height: calc(5 * var(--px)); }
+  10% { height: calc(8 * var(--px)); }
+  14% { height: calc(11 * var(--px)); }
+  18% { height: calc(var(--drop) * var(--px)); }
+  50% { height: calc((var(--drop) - 1) * var(--px)); }
+  56% { height: calc(var(--drop) * var(--px)); }
+  70% { height: calc((var(--drop) - 4) * var(--px)); }
+  76% { height: calc((var(--drop) - 8) * var(--px)); }
+  82% { height: calc((var(--drop) - 12) * var(--px)); }
+  88% { height: calc(2 * var(--px)); }
+}
+.spider:hover,
+.spider.is-on { animation: scurry 0.3s steps(3) forwards; }
+@keyframes scurry {
+  from { height: calc(var(--drop) * var(--px)); }
+  to { height: 0; }
+}
+
+/* --- Posters on the cork board -------------------------------------------
+   Each is a window onto the room itself at that spot (both lights, the
+   brighter blinking with the room's), so at rest it's simply the poster;
+   pointed at, it lifts off the cork and throws a hard shadow. */
+.poster {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  transition: transform 0.12s steps(2);
+  -webkit-tap-highlight-color: transparent;
+}
+.poster i {
+  position: absolute;
+  inset: 0;
+  background-size: calc(var(--W) * var(--px)) calc(var(--H) * var(--px));
+  background-position: calc((var(--x) + var(--ox)) * var(--px) * -1)
+                       calc((var(--y) + var(--oy)) * var(--px) * -1);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.poster .lit { animation: flicker 1.6s ease-in-out infinite; }
+.poster:hover,
+.poster:focus-visible {
+  /* The shadow lands exactly where the poster was, hiding it. */
+  transform: translate(calc(-1 * var(--px)), calc(-2 * var(--px)));
+  box-shadow: var(--px) calc(2 * var(--px)) 0 rgb(46, 26, 16);
+  filter: brightness(1.15);
+  outline: none;
+}
+.poster:focus-visible { box-shadow: 0 0 0 var(--px) var(--ember); }
+
+/* --- The note and its quote -------------------------------------------------
+   The note on the cork board is a button laid over its pixels. It unfolds
+   into a slip of the same yellow paper, a few rows at a time, and the day's
+   quote is typed onto it (_QUOTE_JS in build.py), a cursor blinking at the
+   end until it's done. */
+.note {
+  position: absolute;
+  left: calc((var(--x) + var(--ox)) * var(--px));
+  top: calc((var(--y) + var(--oy)) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.note:hover,
+.note[aria-expanded="true"] { box-shadow: 0 0 0 var(--px) rgba(255, 179, 107, 0.7); }
+.note:focus-visible { outline: none; box-shadow: 0 0 0 var(--px) var(--ember); }
+.quote {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  width: min(calc(72 * var(--px)), 78vw);
+  padding: calc(4 * var(--px)) calc(5 * var(--px)) calc(3 * var(--px));
+  background:
+    repeating-linear-gradient(transparent 0 calc(7 * var(--px)),
+      rgba(120, 110, 150, 0.22) calc(7 * var(--px)) calc(7 * var(--px) + 1px)),
+    #ece2a0;
+  color: #2c2236;
+  font-family: "Pixelify Sans", ui-monospace, monospace;
+  font-size: max(14px, calc(5 * var(--px)));
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 #fff6c4,
+    calc(-1 * var(--px)) 0 0 #fff6c4,
+    0 var(--px) 0 #a89a52,
+    var(--px) 0 0 #a89a52,
+    calc(2 * var(--px)) calc(3 * var(--px)) 0 rgba(0, 0, 0, 0.5);
+}
+.quote[hidden] { display: none; }
+.quote::before {                       /* its pin */
+  content: "";
+  position: absolute;
+  top: calc(1 * var(--px));
+  left: 50%;
+  width: calc(2 * var(--px));
+  height: calc(2 * var(--px));
+  background: #d64034;
+  box-shadow: var(--px) var(--px) 0 rgba(0, 0, 0, 0.35);
+}
+.quote.unfold { animation: unfold 0.36s steps(6) both; }
+@keyframes unfold {
+  from { clip-path: inset(0 0 92% 0); }
+  to { clip-path: inset(0 0 -20% 0); }
+}
+.quote blockquote { margin: 0; min-height: 2.7em; }
+.quote-typed::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.9em;
+  margin-left: 1px;
+  vertical-align: -0.1em;
+  background: currentColor;
+  animation: caret 0.8s steps(1) infinite;
+}
+.quote.is-typed .quote-typed::after { display: none; }
+@keyframes caret { 50% { opacity: 0; } }
+.quote figcaption {
+  margin-top: calc(2 * var(--px));
+  text-align: right;
+  font-size: 0.82em;
+  color: #6a4a2c;
+  opacity: 0;
+}
+.quote.is-typed figcaption { opacity: 1; transition: opacity 0.3s steps(3); }
+
+/* --- The hover label -------------------------------------------------------
+   A dark slip with a one-pixel lit edge and clipped corners (the edge is
+   four box-shadows, one per side, so the corners stay notched), and a hard
+   shadow beneath. Placed by _TIP_JS in build.py. */
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  padding: calc(2 * var(--px)) calc(3 * var(--px));
+  background: #1c1418;
+  color: #f3e3c3;
+  font-family: "Pixelify Sans", ui-monospace, monospace;
+  font-size: max(13px, calc(4.5 * var(--px)));
+  line-height: 1.15;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 #b9824c,
+    0 var(--px) 0 #6a3f24,
+    calc(-1 * var(--px)) 0 0 #b9824c,
+    var(--px) 0 0 #6a3f24,
+    var(--px) calc(3 * var(--px)) 0 rgba(0, 0, 0, 0.5);
+}
+.tip[hidden] { display: none; }
+.tip b { display: block; font-weight: 600; color: var(--ember); }
+.tip small { display: block; font-size: 0.8em; opacity: 0.75; }
+.tip small:empty { display: none; }
 
 /* --- A book ---------------------------------------------------------------
    A spine in flat colour with a one-pixel highlight on the fire side and a
@@ -422,6 +1018,7 @@ body.is-library { padding: 0; background: var(--night); }
     inset calc(-1 * var(--px)) 0 0 color-mix(in srgb, var(--spine), black 40%);
   filter: brightness(var(--b));
   transition: transform 0.12s steps(2);
+  animation: book-flicker 1.6s ease-in-out infinite;
 }
 .book::before,
 .book::after {
@@ -439,6 +1036,7 @@ body.is-library { padding: 0; background: var(--night); }
 .book:focus-visible {
   transform: translateY(calc(-2 * var(--px)));
   filter: brightness(1.12);
+  animation: none;
   outline: none;
 }
 .book:focus-visible { box-shadow: 0 0 0 var(--px) var(--ember); }
@@ -545,7 +1143,7 @@ body.is-library { padding: 0; background: var(--night); }
     inset 0 0 0 calc(2 * var(--u)) var(--spine);
 }
 
-.arriving .page,
+.arriving .pages,
 .arriving .back { animation: page-in 0.5s steps(4) both; }
 @keyframes page-in {
   from { transform: translateY(18px); opacity: 0; }
@@ -553,14 +1151,17 @@ body.is-library { padding: 0; background: var(--night); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .frame--a, .flames, .ember, .rain, .stir i { animation: none !important; }
-  .ember { display: none; }
+  .frame--a, .flames, .ember, .rain, .steam i, .stir i, .spider, .poster .lit, .book { animation: none !important; }
+  .spider { height: calc(6 * var(--px)); }
+  .ember, .steam, .hearthlight i, .desk-mug i { display: none; }
+  .lit--a { animation: none; }
+  .desk-hearth .flames { animation: none; }
+  .hearthlight::before { animation: none; }
 }
 
 @media (max-width: 640px) {
   body { padding: 1rem 0.75rem 4rem; font-size: 1.0625rem; }
-  body.is-library { padding: 0; }
-  .page { padding: 2rem 1.25rem 2.5rem; border-width: 8px; border-image-width: 8px; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45); }
+  body.is-library, body.is-essay { padding: 0; }
   .title { font-size: 1.875rem; }
   .paper h2 { font-size: 1.4rem; margin-top: 2.5rem; }
   .paper h3 { font-size: 1.2rem; }

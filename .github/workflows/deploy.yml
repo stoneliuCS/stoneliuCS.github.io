@@ -8,6 +8,11 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+  # Rebuild every morning, so the note on the cork board carries that day's
+  # quote (fetched at build time; see quote_of_the_day in build.py).
+  schedule:
+    - cron: "0 6 * * *"
+
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
@@ -39,6 +44,8 @@ jobs:
       - name: Build site
         # Renders every markdown essay in content/essays/ into ./_site
         run: python3 build.py
+        env:
+          API_NINJAS_KEY: ${{ secrets.API_NINJAS_KEY }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:

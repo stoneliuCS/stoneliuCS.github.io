@@ -32,11 +32,12 @@ OUT = ROOT / "_site"
 CSS_FILE = CONTENT / "assets" / "css" / "styles.css"
 CSS_HREF = "/assets/css/styles.css"
 
-# Lora for the essays: a serif with a large x-height and true italics. The
-# front page has no visible text at all, so it needs no other face.
+# Lora for the essays: a serif with a large x-height and true italics.
+# Pixelify Sans for the front page's hover labels, to match the pixel art.
 FONTS_HREF = (
     "https://fonts.googleapis.com/css2"
     "?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600"
+    "&family=Pixelify+Sans:wght@400;600"
     "&display=swap"
 )
 
@@ -246,19 +247,496 @@ _OPEN_JS = """<script>
 """
 
 
+# Reading in the room. The essay page puts you where you were: standing at
+# the little side table by the fire, the book open on it. Behind is the room
+# itself, the same picture as the front page (fireplace, chair, bookcase, all
+# where they were), alive (fire, flicker, rain, embers) and brought closer,
+# as if you'd stepped up to the table; in front, the table's top, with the
+# mug of tea; on it, the open book: title and date on the left-hand page,
+# the essay on the right-hand one, which scrolls. On a phone it's one page.
+# _READ_JS picks the room's scale and where to stand for the screen.
+def _reading_room() -> str:
+    aw, ah = pixelroom.AERIAL
+    fx, fy = pixelroom.AERIAL_FIRE
+    tx, ty, tr = pixelroom.AERIAL_TABLE
+    return (
+        '<div class="reading-room" aria-hidden="true">'
+        f'<div class="backdrop" style="--W:{aw};--H:{ah}" data-fire="{fx},{fy}" data-table="{tx},{ty},{tr}">'
+        '<img class="frame frame--b" src="/assets/room/aerial-b.png" alt="">'
+        '<img class="frame frame--a" src="/assets/room/aerial-a.png" alt="">'
+        '</div>'
+        '<span class="desk-mug"><canvas class="lit lit--b"></canvas><canvas class="lit lit--a"></canvas>'
+        '<i></i><i></i><i></i></span>'
+        '</div>\n'
+    )
+
+
+_READ_JS = """<script>
+(() => {
+  const room = document.querySelector(".backdrop");
+  if (!room) return;
+  const W = +room.style.getPropertyValue("--W"), H = +room.style.getPropertyValue("--H");
+  const OX = +room.style.getPropertyValue("--ox"), OY = +room.style.getPropertyValue("--oy");
+  const book = document.querySelector(".open-book");
+  const mug = document.querySelector(".desk-mug");
+
+  // The room's light, as pixelroom.py computes it (keep in step): the
+  // fire's falloff, quantised to LEVELS with a 4x4 Bayer dither, and each
+  // colour warmed by the fire and sunk toward the night as the light goes.
+  // The book and the mug are drawn through it one art pixel at a time, from
+  // where the fire is on the screen, in both of the room's flicker frames.
+  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  const LEVELS = __LEVELS__, REACH = __REACH__, LOW = __LOW__;
+  const NIGHT = [11, 10, 20], WARM = [1.12, 0.98, 0.8];
+  const PAPER = [232, 220, 192];
+  const lux = (d, reach) => 0.12 + 0.88 / (1 + (d / reach) ** 2);
+  const shade = (c, t, out, i) => {
+    t = Math.max(0, t) ** 1.15;
+    for (let k = 0; k < 3; k++) out[i + k] = Math.round(NIGHT[k] + (Math.min(255, c[k] * WARM[k]) - NIGHT[k]) * t);
+  };
+
+  // Light a sprite into a pair of canvases (the full fire, and the dimmer
+  // frame of its flicker). draw(ctx, w, h) paints the unlit pixels; floor(x,
+  // y) gives the least light a pixel may have (the page you read keeps
+  // enough to read by); cell is the canvas's art pixel on screen, ru the
+  // room's, so distances are in the room's art pixels.
+  function light([ca, cb], w, h, draw, floor, rect, fire, cell, ru) {
+    ca.width = cb.width = w;
+    ca.height = cb.height = h;
+    const ctx = ca.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+    draw(ctx, w, h);
+    const src = ctx.getImageData(0, 0, w, h);
+    const a = ctx.createImageData(w, h), b = cb.getContext("2d").createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        if (!src.data[i + 3]) continue;
+        const d = Math.hypot(rect.left + (x + 0.5) * cell - fire.x, rect.top + (y + 0.5) * cell - fire.y) / ru;
+        // The paper you read is lit smoothly (dithering under words makes them
+        // hard to read, as on the posters in the room); everything else is
+        // quantised and dithered exactly like the room.
+        const least = floor(x, y), full = Math.max(least, lux(d, REACH));
+        const t = least ? full
+          : Math.min(LEVELS - 1, Math.floor(full * (LEVELS - 1) + (BAYER[y % 4][x % 4] + 0.5) / 16)) / (LEVELS - 1);
+        const c = [src.data[i], src.data[i + 1], src.data[i + 2]];
+        shade(c, t, a.data, i);
+        shade(c, t * (lux(d, REACH * LOW) / lux(d, REACH)), b.data, i);
+        a.data[i + 3] = b.data[i + 3] = src.data[i + 3];
+      }
+    }
+    ctx.putImageData(a, 0, 0);
+    cb.getContext("2d").putImageData(b, 0, 0);
+  }
+
+  const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+  const mugImg = load("/assets/room/mug-side.png");
+  const F = __FRAME__;            // room round the page, in art pixels: top, right, bottom, left
+
+  // The book's cover colour, from its .book--N class (as on the shelf).
+  const cover = (el) => {
+    const m = getComputedStyle(el).getPropertyValue("--spine").trim().match(/^#(..)(..)(..)$/);
+    return m ? m.slice(1).map((v) => parseInt(v, 16)) : [163, 57, 47];
+  };
+  // The open book seen from above, unlit, one art pixel per canvas pixel:
+  // both pages on top (their paper painted here too, so the gutter can
+  // shade it), curving down into the binding down the middle; the cover's
+  // edge showing round them; and the thickness of the block below and to
+  // the left, the edges of the pages with the cover board beneath, in
+  // oblique projection: depth runs D pixels down and K to the left. On a
+  // phone (one page showing) the gutter is left out.
+  function aerial(ctx, w, h, c, spread) {
+    const [T, R, B, L] = F, D = B - 1, K = L - 2;
+    const img = ctx.createImageData(w, h), d = img.data;
+    const put = (x, y, rgb) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const i = 4 * (y * w + x);
+      d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+    };
+    const tone = (rgb, k) => rgb.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+    const PW = w - L - R, PH = h - T - B, mid = L + PW / 2;
+    const edgeLt = [236, 224, 194], edgeDk = [192, 176, 142];
+    const line = tone(c, 0.42), board = c;
+    // The pages: darker toward the binding where they curve down into it,
+    // and a touch darker at their outer edges where they curl up.
+    const gutter = [0.62, 0.74, 0.84, 0.9, 0.94, 0.97];
+    for (let y = T; y < T + PH; y++)
+      for (let x = L; x < L + PW; x++) {
+        const g = Math.floor(Math.abs(x + 0.5 - mid));
+        const outer = Math.min(x - L, L + PW - 1 - x);
+        let k = spread && g < gutter.length ? gutter[g] : 1;
+        if (outer < 2) k *= outer ? 0.96 : 0.92;
+        put(x, y, tone(PAPER, k));
+      }
+    // The cover, a pixel larger than the pages all round.
+    for (let x = L - 1; x <= L + PW; x++) { put(x, T - 1, board); }
+    for (let y = T - 1; y < T + PH; y++) { put(L + PW, y, board); put(L - 1, y, board); }
+    // The front of the block: page edges, then the cover board, then its
+    // edge, each row shifted left as the block goes down; a dip at the
+    // binding, where the two halves' pages meet.
+    for (let j = 0; j < D; j++) {
+      const sh = Math.round((K * (j + 1)) / D), y = T + PH + j;
+      const rgb = j === D - 1 ? line : j >= D - 3 ? board : j === 0 ? tone(edgeDk, 0.9) : j % 2 ? edgeLt : edgeDk;
+      for (let x = L - 1 - sh; x <= L + PW - sh; x++) {
+        const dip = spread && Math.abs(x + sh + 0.5 - mid) < 2 && j < D - 3;
+        put(x, y, dip ? tone(edgeDk, 0.7) : rgb);
+      }
+    }
+    // The left side of the block: the left pages' edges, upright stripes,
+    // with the cover board outside them.
+    for (let y = T - 1; y < T + PH + D; y++) {
+      const back = Math.round(K * Math.min(1, Math.max(0, (y - T + 1) / D)));
+      const front = Math.round(K * Math.min(1, Math.max(0, (y - T - PH + 1) / D)));
+      const x0 = L - 1 - back - 1, x1 = L - 1 - front;
+      for (let x = x0; x < x1; x++) {
+        const k = x - x0;
+        put(x, y, k === 0 ? line : k === 1 ? board : k % 2 ? edgeLt : edgeDk);
+      }
+    }
+    return img;
+  }
+
+  // Where you stand: looking toward the hearth, from beside the side table.
+  // On a wide screen the fire is to your left, beside the book; on a phone,
+  // above the page.
+  // Standing over the table: the overhead view scaled to cover the screen,
+  // the table in the middle of it; the book laid on the table, and the mug
+  // beside it toward the fire.
+  const [FX, FY] = room.dataset.fire.split(",").map(Number);
+  const [TX, TY, TR] = room.dataset.table.split(",").map(Number);
+  async function stand() {
+    const vw = innerWidth, vh = innerHeight;
+    const u = Math.max(2, Math.ceil(Math.max(vw / W, vh / H)));
+    // Wide screens take in the hearth too; a phone centres on the table.
+    let left = vw >= 820 ? 0 : vw / 2 - TX * u, top = vw >= 820 ? 0 : vh / 2 - TY * u;
+    left = Math.min(0, Math.max(vw - W * u, left));
+    top = Math.min(0, Math.max(vh - H * u, top));
+    document.documentElement.style.setProperty("--room-px", u + "px");
+    room.style.left = Math.round(left) + "px";
+    room.style.top = Math.round(top) + "px";
+    const fire = { x: left + (FX + 0.5) * u, y: top + (FY + 0.5) * u };
+    const table = { x: left + TX * u, y: top + TY * u };
+    if (book) {
+      // Two pages side by side when there's room for both; one on a phone.
+      // Decided before measuring, since it changes nothing about the size.
+      book.classList.toggle("is-spread", book.clientWidth >= 600);
+      // Whole, even pixel sizes, so centring it lands on whole pixels and
+      // the words on the page stay crisp and still.
+      book.style.width = book.style.height = "";
+      const cs = getComputedStyle(book);
+      book.style.width = 2 * Math.floor(parseFloat(cs.width) / 2) + "px";
+      book.style.height = 2 * Math.floor(parseFloat(cs.height) / 2) + "px";
+      book.style.left = Math.round(table.x) + "px";   // centred on the table
+      // Centred in the part of the table you can see (it runs off the foot
+      // of the screen), so the book sits in the middle of what's in view.
+      const seenTop = Math.max(0, table.y - TR * u), seenBot = Math.min(vh, table.y + TR * u);
+      table.cy = Math.round((seenTop + seenBot) / 2);
+      book.style.top = table.cy + "px";
+    }
+    if (mug && book) {
+      // Off to one side, out of the book's way: on the table's widest line,
+      // halfway between the book and the rim (the fire's side first).
+      const r = book.getBoundingClientRect();
+      const mw = mug.offsetWidth, mh = mug.offsetHeight, edge = (TR - 2) * u;
+      // Level with the book if the table's wide enough there, otherwise a
+      // little lower, where it widens: as high as it fits.
+      const spots = [];
+      for (let k = 0; k <= 40; k++) {
+        const y = (table.cy ?? table.y) - mh / 2 + k * u;
+        // How far the table reaches either side at the mug's height (its
+        // corner furthest from the middle), then halfway from there to the book.
+        const dy = Math.max(Math.abs(y - table.y), Math.abs(y + mh - table.y));
+        const reach = Math.sqrt(Math.max(0, edge * edge - dy * dy));
+        spots.push(
+          [Math.max(table.x - reach, (table.x - reach + r.left - mw) / 2), y],
+          [Math.min(table.x + reach - mw, (r.right + table.x + reach - mw) / 2), y]);
+      }
+      // On the tabletop: every corner of the mug inside the rim.
+      const fits = ([x, y]) =>
+        [[x, y], [x + mw, y], [x, y + mh], [x + mw, y + mh]].every(([cx, cy]) =>
+          Math.hypot(cx - table.x, cy - table.y) <= edge) &&
+        (x >= r.right + u || x + mw <= r.left - u) &&
+        x >= 0 && y >= 0 && x + mw <= vw && y + mh <= vh;
+      const [mx, my] = spots.find(fits) || spots[0];
+      mug.style.display = spots.some(fits) ? "" : "none";
+      mug.style.left = Math.round(mx) + "px";
+      mug.style.top = Math.round(my) + "px";
+    }
+    if (book) {
+      const r = book.getBoundingClientRect();
+      const bu = parseFloat(getComputedStyle(book).borderBottomWidth) / F[2];
+      const w = Math.round(r.width / bu), h = Math.round(r.height / bu);
+      light([book.querySelector(".lit--a"), book.querySelector(".lit--b")], w, h,
+        (ctx) => ctx.putImageData(aerial(ctx, w, h, cover(book), book.classList.contains("is-spread")), 0, 0),
+        (x, y) => (x >= F[3] && x < w - F[1] && y >= F[0] && y < h - F[2] ? 0.66 : 0), r, fire, bu, u);
+    }
+    if (mug) {
+      const im = await mugImg;
+      light([mug.querySelector(".lit--a"), mug.querySelector(".lit--b")], im.width, im.height, (ctx) => ctx.drawImage(im, 0, 0),
+        () => 0, mug.getBoundingClientRect(), fire, u, u);
+    }
+  }
+  stand();
+  addEventListener("resize", stand);
+})();
+</script>
+"""
+
+
+# Reading by turning pages. The essay is laid out as a row of columns, each
+# exactly one page wide (CSS multi-column, in .flow), and the row slides
+# along a page at a time inside the page's window (.pages). A turn is a
+# stepped sheet of paper sweeping across the page, the words changing under
+# it at the halfway point. Turn with the arrow keys, Page Up/Down, Space,
+# the page's edges, a swipe, or the scroll wheel. The folio says where you
+# are; resizing lays the pages out again and keeps your place.
+_TURN_JS = ("""<script>
+(() => {
+  const book = document.querySelector(".open-book");
+  const win = book && book.querySelector(".pages");
+  const flow = win && win.querySelector(".flow");
+  if (!flow) return;
+  const folio = book.querySelector(".folio");
+  let i = 0, n = 1, per = 1, pages = 1, busy = false;
+  let G = 64;                     // between columns: the gutter and the margins either side
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function layout() {
+    const at = n > 1 ? i / (n - 1) : 0;
+    per = book.classList.contains("is-spread") ? 2 : 1;
+    const W = win.clientWidth;
+    G = per === 2 ? 76 + (W % 2) : 64;   // the gutter takes any odd pixel, so both columns start on whole ones
+    const col = (W - G * (per - 1)) / per;
+    flow.style.columnWidth = col + "px";
+    flow.style.columnGap = G + "px";
+    pages = Math.max(1, Math.round((flow.scrollWidth + G) / (col + G)));
+    n = Math.ceil(pages / per);
+    show(Math.round(at * (n - 1)));
+  }
+  function show(k) {
+    i = Math.max(0, Math.min(n - 1, k));
+    const W = win.clientWidth;
+    flow.style.transform = `translateX(${-i * (W + G)}px)`;
+    const first = i * per + 1, last = Math.min(pages, first + per - 1);
+    folio.textContent = (last > first ? `${first}\u2013${last}` : `${first}`) + ` / ${pages}`;
+    book.classList.toggle("at-first", i === 0);
+    book.classList.toggle("at-last", i === n - 1);
+  }
+  // A turn: the page lifts and swings over the binding, a stepped sheet of
+  // paper. Forward, the right-hand page folds in toward the binding and
+  // lands on the left; back, the reverse. On one page, it sweeps across.
+  function sheet(side, at) {
+    // A sheet of paper over one half of the book. Given a spread, it carries
+    // a copy of that spread's words, clipped to its half: the real page.
+    const el = document.createElement("span");
+    el.className = "turn-sheet turn-sheet--" + side;
+    el.setAttribute("aria-hidden", "true");
+    book.append(el);
+    if (at !== undefined) {
+      // The paper: the book's own lit canvas, lined up under the sheet, so
+      // the turning page has the page's exact light and grain.
+      const src = book.querySelector(".lit--a");
+      const bg = document.createElement("canvas");
+      bg.width = src.width; bg.height = src.height;
+      bg.getContext("2d").drawImage(src, 0, 0);
+      Object.assign(bg.style, {
+        position: "absolute", imageRendering: "pixelated",
+        left: src.offsetLeft - el.offsetLeft + "px", top: src.offsetTop - el.offsetTop + "px",
+        width: src.offsetWidth + "px", height: src.offsetHeight + "px",
+      });
+      el.append(bg);
+      const copy = win.cloneNode(true);
+      const W = win.clientWidth;
+      copy.querySelectorAll(".turn, .folio").forEach((x) => x.remove());
+      Object.assign(copy.style, {
+        inset: "auto", left: win.offsetLeft - el.offsetLeft + "px", top: win.offsetTop + "px",
+        width: win.clientWidth + "px", height: win.clientHeight + "px",
+      });
+      copy.querySelector(".flow").style.transform = `translateX(${-at * (W + G)}px)`;
+      el.append(copy);
+    }
+    return el;
+  }
+  function turn(dir) {
+    const k = i + dir;
+    if (busy || k < 0 || k >= n) return;
+    if (still()) { show(k); return; }
+    busy = true;
+    const done = () => { busy = false; };
+    // Drawn like the room: the page is repainted at the room's pixel size
+    // in a handful of stepped frames. It folds up off one side on its
+    // hinge (the binding, or the spine of a single page), foreshortening,
+    // its free edge swelling as it rises toward you, sinking into the
+    // dark in dithered steps as it tilts from the fire, its lines of words
+    // become rows of ink; then the next page comes down the same way.
+    const src = book.querySelector(".lit--a");
+    const cv = document.createElement("canvas");
+    cv.className = "turn-px";
+    cv.width = src.width; cv.height = src.height;
+    Object.assign(cv.style, {
+      left: src.offsetLeft + "px", top: src.offsetTop + "px",
+      width: src.offsetWidth + "px", height: src.offsetHeight + "px",
+    });
+    const ctx = cv.getContext("2d");
+    const paper = src.getContext("2d").getImageData(0, 0, src.width, src.height);
+    const cr = src.getBoundingClientRect(), bu = cr.width / src.width;
+    const wr = win.getBoundingClientRect();
+    const col = (wr.width - G * (per - 1)) / per;
+    // The page areas in the room's pixels: the paper inside the book's frame.
+    const F = __FRAME__, w = src.width, h = src.height;
+    const top = F[0], bot = h - F[2], x0 = F[3], x1 = w - F[1], mid = Math.round((x0 + x1) / 2);
+    const half = per === 2 ? { left: [x0, mid], right: [mid, x1] } : { left: [x0, x1], right: [x0, x1] };
+    // Where the words are on a side: a row of ink through each line.
+    function inkOf(side) {
+      const ink = new Uint8Array(w * h);
+      const lo = wr.left + (side === "right" && per === 2 ? col + G : 0), hi = lo + col;
+      const walk = document.createTreeWalker(flow, NodeFilter.SHOW_TEXT);
+      const rg = document.createRange();
+      for (let t; (t = walk.nextNode());) {
+        if (!t.data.trim()) continue;
+        rg.selectNodeContents(t);
+        for (const r of rg.getClientRects()) {
+          if (r.right < lo + 1 || r.left > hi - 1 || r.width < 1) continue;
+          const ax0 = Math.max(0, Math.round((Math.max(r.left, lo) - cr.left) / bu));
+          const ax1 = Math.min(w, Math.round((Math.min(r.right, hi) - cr.left) / bu));
+          const ay0 = Math.round((r.top + r.height * 0.42 - cr.top) / bu);
+          const ay1 = Math.max(ay0 + 1, Math.round((r.top + r.height * 0.6 - cr.top) / bu));
+          for (let y = ay0; y < ay1 && y < h; y++)
+            for (let x = ax0; x < ax1; x++) if ((x + y * 5) % 9 > 1) ink[y * w + x] = 1;   // with gaps, like words
+        }
+      }
+      return ink;
+    }
+    const BAY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    // One frame: the page on `side`, hinged at `hinge`, tilted up by `a`.
+    function frame(side, ink, a) {
+      ctx.clearRect(0, 0, w, h);
+      const [s0, s1] = half[side];
+      const hinge = side === "right" || per === 1 ? s0 : s1, sgn = hinge === s0 ? 1 : -1;
+      const L = s1 - s0, Lp = Math.max(1, Math.round(L * Math.cos(a))), lift = Math.sin(a);
+      const img = ctx.createImageData(w, h), d = img.data, cy = (top + bot) / 2;
+      // Its shadow, on the page beneath, just past its free edge.
+      const sh = Math.round(L * 0.1 * lift);
+      for (let c = Lp; c < Math.min(L, Lp + sh); c++) {
+        const x = hinge + sgn * c - (sgn < 0 ? 1 : 0);
+        for (let y = top; y < bot; y++) { const o = (y * w + x) * 4; d[o + 3] = 110; }
+      }
+      for (let c = 0; c < Lp; c++) {
+        const t = (c + 0.5) / Lp, sc = 1 + 0.14 * lift * t;   // nearer, so larger, toward its free edge
+        const sx = hinge + sgn * Math.floor(t * L) - (sgn < 0 ? 1 : 0);
+        const x = hinge + sgn * c - (sgn < 0 ? 1 : 0);
+        const ya = Math.round(cy - (cy - top) * sc), yb = Math.round(cy + (bot - cy) * sc);
+        for (let y = Math.max(0, ya); y < Math.min(h, yb); y++) {
+          const syv = Math.round(cy + (y - cy) / sc);
+          if (syv < top || syv >= bot) continue;
+          const so = (syv * w + sx) * 4, o = (y * w + x) * 4;
+          const f = (1 - 0.55 * lift) * (ink[syv * w + sx] ? 0.6 : 1) * (0.86 + 0.14 * t);
+          const q = Math.min(1, Math.floor(f * 6 + (BAY[y % 4][x % 4] + 0.5) / 16) / 6);
+          d[o] = paper.data[so] * q; d[o + 1] = paper.data[so + 1] * q; d[o + 2] = paper.data[so + 2] * q;
+          d[o + 3] = 255;
+          if (y === ya || y === yb - 1 || c === Lp - 1) { d[o] *= 0.7; d[o + 1] *= 0.7; d[o + 2] *= 0.7; }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const from = per === 1 ? "right" : dir > 0 ? "right" : "left";
+    const to = per === 1 ? "right" : dir > 0 ? "left" : "right";
+    const TICK = 60, UP = [0.7, 1.25], DOWN = [1.25, 0.7, 0.3];
+    const run = (angles, side, ink) => new Promise((res) => {
+      let f = 0;
+      const step = () => {
+        if (f === angles.length) return res();
+        frame(side, ink, angles[f++]);
+        setTimeout(step, TICK);
+      };
+      step();
+    });
+    const was = i;
+    if (per === 1 && dir < 0) {
+      // Back on a single page: the earlier page comes down over this one.
+      const stay = sheet("all", was);
+      show(k);
+      const ink = inkOf("right");
+      book.append(cv);
+      run(DOWN, to, ink).then(() => { stay.remove(); cv.remove(); done(); });
+      return;
+    }
+    const inkUp = inkOf(from);
+    const stay = per === 2 ? sheet(to, was) : null;   // the page that isn't turning
+    book.append(cv);
+    show(k);
+    run(UP, from, inkUp).then(() => {
+      if (per === 1) { cv.remove(); done(); return; }
+      const inkDown = inkOf(to);
+      // The page it's coming down over falls into its shadow at once.
+      stay.style.filter = "brightness(0.55)";
+      run(DOWN, to, inkDown).then(() => { stay.remove(); cv.remove(); done(); });
+    });
+  }
+
+  book.querySelector(".turn--prev").addEventListener("click", () => turn(-1));
+  book.querySelector(".turn--next").addEventListener("click", () => turn(1));
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); turn(1); }
+    if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); turn(-1); }
+  });
+  let wheelAt = 0;
+  addEventListener("wheel", (e) => {
+    const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (Math.abs(d) < 12 || Date.now() - wheelAt < 550) return;
+    wheelAt = Date.now();
+    turn(d > 0 ? 1 : -1);
+  }, { passive: true });
+  let x0 = null, y0 = 0;
+  book.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  book.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  // Lay the words out once, in their own font: wait for it (a moment at
+  // most), then show them.
+  const ready = document.fonts
+    ? Promise.race([document.fonts.load('18px "Pixelify Sans"'), new Promise((r) => setTimeout(r, 1500))])
+    : Promise.resolve();
+  ready.then(() => { layout(); book.classList.add("is-set"); });
+  addEventListener("resize", () => requestAnimationFrame(layout));
+})();
+</script>
+""").replace("__FRAME__", str(list(pixelroom.BOOK_FRAME)))
+
+
 def render_essay(p: dict) -> None:
-    """Render one essay as a single long page and write it to its permalink."""
+    """Render one essay as the open book on the table, and write it to its
+    permalink."""
     w, h, variant = _geometry(p)
-    article = (
-        f'<article class="page paper" data-book="book--{variant}" data-w="{w}" data-h="{h}">'
+    book = (
+        f'<main class="open-book book--{variant}">'
+        '<canvas class="lit lit--b" aria-hidden="true"></canvas>'
+        '<canvas class="lit lit--a" aria-hidden="true"></canvas>'
+        '<div class="pages">'
+        f'<article class="flow page paper" data-book="book--{variant}" data-w="{w}" data-h="{h}">'
+        '<header class="opening">'
         f'<h1 class="title">{html_escape(p["title"])}</h1>'
         f'<p class="byline">{p["date_list"]}</p>'
+        '</header>'
         f'{_md.render(p["body"])}'
-        "</article>\n"
+        '</article>'
+        '</div>'
+        '<button class="turn turn--prev" type="button" aria-label="Previous page"></button>'
+        '<button class="turn turn--next" type="button" aria-label="Next page"></button>'
+        '<p class="folio" aria-live="polite"></p>'
+        '</main>\n'
     )
-    # Nothing but the page and a way off it: no wordmark, no footer.
-    emit(p["out"], _OPEN_JS + _BACK + article + _BOOK_JS + _CLOSE_JS, p["title"],
-         body_class="is-essay")
+    emit(p["out"], _OPEN_JS + _reading_room() + _BACK + book
+         + _READ_JS.replace("__REACH__", str(pixelroom.AERIAL_REACH)).replace("__LEVELS__", str(pixelroom.LEVELS))
+                   .replace("__LOW__", str(pixelroom.FIRE_LOW)).replace("__FRAME__", str(list(pixelroom.BOOK_FRAME)))
+         + _TURN_JS + _BOOK_JS + _CLOSE_JS + _SYNC_JS,
+         p["title"], body_class="is-essay")
     print(f"  {p['src']} -> _site/{p['out']}")
 
 
@@ -305,7 +783,8 @@ def _book(p: dict, x: int, y: int, w: int, h: int, variant: int) -> str:
     label = f'{p["title"]} · {p["date_list"]}'
     return (
         f'<a class="book book--{variant}" href="{p["url"]}"'
-        f' title="{html_escape(label)}" aria-label="{html_escape(label)}"'
+        f' aria-label="{html_escape(label)}" data-tip="{html_escape(p["title"])}"'
+        f' data-sub="{html_escape(p["date_list"])}"'
         f' style="--x:{x};--y:{y};--w:{w};--h:{h};--b:{b}"></a>'
     )
 
@@ -319,6 +798,27 @@ def _stirrer(name: str, box: tuple, frames: int) -> str:
             ' aria-hidden="true">'
             f'<i style="background-image:url(/assets/room/{name}-b.png)"></i>'
             f'<i class="lit" style="background-image:url(/assets/room/{name}-a.png)"></i></span>')
+
+
+# Where each poster on the cork board leads (pixelroom.POSTERS).
+POSTER_LINKS = {
+    "github": ("GitHub", "https://github.com/stoneliuCS"),
+    "linkedin": ("LinkedIn", "https://www.linkedin.com/in/stone-liu"),
+    "leetcode": ("LeetCode", "https://leetcode.com/u/qwantumstone/"),
+}
+
+
+def _poster(name: str, box: tuple) -> str:
+    """A poster on the board, as a link: a window onto the room's own two
+    lights at that spot, so at rest it's invisible and on hover it lifts
+    off the cork."""
+    label, url = POSTER_LINKS[name]
+    x, y, w, h = box
+    return (f'<a class="poster" href="{url}" target="_blank" rel="noopener me"'
+            f' aria-label="{label} (opens in a new tab)" data-tip="{label}"'
+            f' data-sub="opens in a new tab" style="--x:{x};--y:{y};--w:{w};--h:{h}">'
+            '<i style="background-image:url(/assets/room/room-b.png)"></i>'
+            '<i class="lit" style="background-image:url(/assets/room/room-a.png)"></i></a>')
 
 
 def _place(cls: str, box: tuple) -> str:
@@ -460,7 +960,7 @@ _PICK_JS = """<script>
 
   // The cat and the painting stir when pointed at; on a touch screen, when
   // tapped, for a few seconds.
-  for (const thing of document.querySelectorAll(".stir")) {
+  for (const thing of document.querySelectorAll(".stir, .spider")) {
     let rest;
     thing.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse") return;
@@ -541,6 +1041,315 @@ _CLOSE_JS = """<script>
 """
 
 
+# A label over whatever the pointer (or keyboard focus) is on: a book's
+# title and date, or where a poster goes. It sits centred above the thing,
+# snapped to the art-pixel grid, kept inside the picture, and drops below
+# when there's no room above. Touch screens don't get it: a tap there opens
+# the book straight away.
+_TIP_JS = """<script>
+(() => {
+  const scene = document.querySelector(".scene");
+  const tip = scene && scene.querySelector(".tip");
+  if (!tip) return;
+  const [title, sub] = tip.children;
+  let on = null;
+  function show(el) {
+    on = el;
+    title.textContent = el.dataset.tip;
+    sub.textContent = el.dataset.sub || "";
+    tip.hidden = false;
+    const u = window.StoneBook ? StoneBook.unit() : 2;
+    const snap = (v) => Math.round(v / u) * u;
+    const s = scene.getBoundingClientRect(), z = s.width / scene.offsetWidth;
+    const r0 = el.getBoundingClientRect();
+    const r = { left: (r0.left - s.left) / z, top: (r0.top - s.top) / z,
+                width: r0.width / z, height: r0.height / z };
+    r.bottom = r.top + r.height;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2;
+    let y = r.top - h - 3 * u;
+    if (y < Math.max(0, -s.top / z)) y = r.bottom + 3 * u;
+    x = Math.max(4 * u, Math.min(scene.offsetWidth - w - 4 * u, x));
+    tip.style.transform = `translate(${snap(x)}px, ${snap(y)}px)`;
+  }
+  function hide(el) {
+    if (el && el !== on) return;
+    on = null;
+    tip.hidden = true;
+  }
+  for (const el of scene.querySelectorAll("[data-tip]")) {
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(el); });
+    el.addEventListener("pointerleave", () => hide(el));
+    el.addEventListener("focus", () => show(el));
+    el.addEventListener("blur", () => hide(el));
+    el.addEventListener("click", () => hide());
+  }
+  addEventListener("pageshow", () => hide());
+})();
+</script>
+"""
+
+
+# The quote of the day, for the note pinned to the cork board: a random one
+# on success or wisdom from API Ninjas (https://api-ninjas.com/api/quotes),
+# drawn once a day. It's fetched here, at build
+# time, so the API key never reaches the browser: set API_NINJAS_KEY in the
+# environment (a repository secret in the deploy workflow, which also
+# rebuilds the site every morning so the quote changes daily). Without a
+# key, or if the API doesn't answer, the note keeps a quote of its own.
+QUOTE_URL = "https://api.api-ninjas.com/v2/randomquotes?categories=success,wisdom"
+QUOTE_FALLBACK = {"quote": "Not all those who wander are lost.", "author": "J. R. R. Tolkien"}
+QUOTE_CACHE = ROOT / ".cache" / "quote.json"
+
+
+def quote_of_the_day() -> dict:
+    import json
+    import os
+    import urllib.request
+
+    today = datetime.date.today().isoformat()
+    try:
+        cached = json.loads(QUOTE_CACHE.read_text())
+        if cached.get("day") == today:
+            return cached
+    except (OSError, ValueError):
+        pass
+    key = os.environ.get("API_NINJAS_KEY", "").strip()
+    if not key:
+        return QUOTE_FALLBACK
+    try:
+        req = urllib.request.Request(QUOTE_URL, headers={"X-Api-Key": key, "User-Agent": "static-site-build"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            got = json.load(r)
+        got = got[0] if isinstance(got, list) else got
+        q = {"quote": str(got["quote"]).strip(), "author": str(got.get("author", "")).strip(), "day": today}
+    except Exception as exc:  # any failure just means tomorrow's quote
+        print(f"  quote of the day unavailable ({exc}); using the note's own")
+        return QUOTE_FALLBACK
+    QUOTE_CACHE.parent.mkdir(exist_ok=True)
+    QUOTE_CACHE.write_text(json.dumps(q))
+    return q
+
+
+def _note(q: dict) -> str:
+    """The note on the cork board, as a button, and the card it unfolds into
+    with the day's quote. The full text is there for screen readers at once;
+    the page types it out letter by letter for everyone else."""
+    x, y, w, h = pixelroom.NOTE
+    text, who = html_escape(q["quote"]), html_escape(q["author"])
+    return (
+        f'<button class="note" type="button" style="--x:{x};--y:{y};--w:{w};--h:{h}"'
+        ' aria-label="Quote of the day" aria-expanded="false" aria-controls="quote"'
+        '></button>'
+        '<figure class="quote" id="quote" hidden>'
+        f'<blockquote><span class="visually-hidden">{text}</span>'
+        f'<span class="quote-typed" aria-hidden="true" data-text="{text}"></span></blockquote>'
+        f'<figcaption>{"— " + who if who else ""}</figcaption></figure>'
+    )
+
+
+# The note unfolds into a card beside the board, a few rows at a time, and
+# the quote is typed onto it. Pointed at, it opens, and it folds away when
+# the pointer leaves; tapped or pressed, it toggles; Escape folds it away.
+_QUOTE_JS = """<script>
+(() => {
+  const note = document.querySelector(".note");
+  const card = document.getElementById("quote");
+  if (!note || !card) return;
+  const scene = note.closest(".scene");
+  const typed = card.querySelector(".quote-typed");
+  const text = typed.dataset.text;
+  let timer = null, open = false;
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function place() {
+    const u = window.StoneBook ? StoneBook.unit() : 2;
+    const s = scene.getBoundingClientRect(), z = s.width / scene.offsetWidth;
+    const r0 = note.getBoundingClientRect();
+    const r = { left: (r0.left - s.left) / z, top: (r0.top - s.top) / z,
+                width: r0.width / z, height: r0.height / z };
+    const SW = scene.offsetWidth, SH = scene.offsetHeight;
+    const w = card.offsetWidth, h = card.offsetHeight;
+    let x = r.left + r.width + 4 * u, y = r.top - h / 2 + r.height / 2;
+    if (x + w > SW - 4 * u) x = r.left - w - 4 * u;
+    x = Math.max(4 * u, Math.min(SW - w - 4 * u, x));
+    y = Math.max(4 * u, Math.min(SH - h - 4 * u, y));
+    card.style.left = Math.round(x / u) * u + "px";
+    card.style.top = Math.round(y / u) * u + "px";
+  }
+  function show() {
+    if (open) return;
+    open = true;
+    note.setAttribute("aria-expanded", "true");
+    card.hidden = false;
+    typed.textContent = still() ? text : "";
+    card.classList.remove("is-typed");
+    place();
+    card.classList.remove("unfold");
+    void card.offsetWidth;
+    card.classList.add("unfold");
+    clearInterval(timer);
+    if (still()) { card.classList.add("is-typed"); return; }
+    let i = 0;
+    setTimeout(() => {
+      timer = setInterval(() => {
+        i += 1;
+        typed.textContent = text.slice(0, i);
+        if (i >= text.length) { clearInterval(timer); card.classList.add("is-typed"); }
+      }, 28);
+    }, 380);
+  }
+  function hide() {
+    if (!open) return;
+    open = false;
+    clearInterval(timer);
+    note.setAttribute("aria-expanded", "false");
+    card.hidden = true;
+  }
+  note.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(); });
+  note.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
+  note.addEventListener("click", (e) => {
+    if (e.pointerType === "mouse") return;      // the pointer already opened it
+    open ? hide() : show();
+  });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+  addEventListener("pointerdown", (e) => { if (open && e.target !== note) hide(); });
+  addEventListener("resize", () => { if (open) place(); });
+})();
+</script>
+"""
+
+
+# Everything the fire lights flickers on one clock. CSS starts each element's
+# animation when that element first renders (or when its animation list
+# changes, as on a hover), so separate layers drift out of step: the cat's
+# and the painting's patches of room would flicker on their own beat. This
+# pins every fire-driven animation to the document's timeline at zero, now
+# and whenever one (re)starts.
+_SYNC_JS = """<script>
+(() => {
+  const fire = new Set(["flicker", "book-flicker", "burn"]);
+  const pin = (root) => {
+    for (const a of root.getAnimations ? root.getAnimations({ subtree: true }) : []) {
+      if (fire.has(a.animationName) && a.startTime !== 0) a.startTime = 0;
+    }
+  };
+  pin(document);
+  addEventListener("animationstart", (e) => {
+    if (fire.has(e.animationName)) pin(e.target);
+  }, true);
+})();
+</script>
+"""
+
+
+# On a screen too small for the picture (a phone), the room can be pinched
+# and dragged: it starts zoomed out so the whole circle of light fits, one
+# finger moves around it, two fingers zoom (up to 4x), and it can't be lost
+# off the screen. A drag is never mistaken for a tap on a book. The scene
+# is moved with a transform; everything that measures it (the book picking,
+# the label, the note) works from on-screen rectangles, so it all still fits.
+_ZOOM_JS = """<script>
+(() => {
+  const stage = document.querySelector(".stage");
+  const scene = stage && stage.querySelector(".scene");
+  if (!scene) return;
+  let on = false, k = 1, fit = 1, tx = 0, ty = 0;
+  const pts = new Map();
+  let start = null, moved = false;
+
+  function clamp() {
+    const W = scene.offsetWidth * k, H = scene.offsetHeight * k;
+    const vw = stage.clientWidth, vh = stage.clientHeight;
+    tx = W <= vw ? (vw - W) / 2 : Math.min(0, Math.max(vw - W, tx));
+    ty = H <= vh ? (vh - H) / 2 : Math.min(0, Math.max(vh - H, ty));
+  }
+  function apply() {
+    clamp();
+    scene.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+  }
+  function setup() {
+    stage.classList.remove("stage--zoom");
+    scene.style.transform = "";
+    const vw = innerWidth, vh = innerHeight;
+    const w = scene.offsetWidth, h = scene.offsetHeight;
+    on = w > vw || h > vh;
+    if (!on) return;
+    stage.classList.add("stage--zoom");
+    fit = Math.min(vw / w, vh / h);
+    k = fit;
+    tx = (vw - w * k) / 2;
+    ty = (vh - h * k) / 2;
+    apply();
+  }
+  function zoomAt(nk, cx, cy) {
+    nk = Math.max(fit, Math.min(fit * 4, nk));
+    tx = cx - ((cx - tx) * nk) / k;
+    ty = cy - ((cy - ty) * nk) / k;
+    k = nk;
+    apply();
+  }
+  const mid = () => {
+    const [a, b] = [...pts.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  stage.addEventListener("pointerdown", (e) => {
+    if (!on || e.pointerType === "mouse") return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; }
+    if (pts.size === 2) { start = { ...mid(), k, tx, ty }; moved = true; }
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!on || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1 && start) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 8) return;
+      moved = true;
+      tx = start.tx + dx;
+      ty = start.ty + dy;
+      apply();
+    } else if (pts.size === 2 && start) {
+      // From where the pinch began: follow the fingers' midpoint, then
+      // scale about it by how far apart they've moved.
+      const m = mid();
+      k = start.k;
+      tx = start.tx + (m.x - start.x);
+      ty = start.ty + (m.y - start.y);
+      zoomAt(start.k * (m.d / Math.max(1, start.d)), m.x, m.y);
+    }
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size === 1) {
+      const [p] = [...pts.values()];
+      start = { x: p.x, y: p.y, tx, ty };
+    } else if (pts.size === 0) start = null;
+  };
+  stage.addEventListener("pointerup", up);
+  stage.addEventListener("pointercancel", up);
+  // A drag or a pinch ends in a click on whatever was under the finger;
+  // swallow it, so moving around the room never opens a book.
+  stage.addEventListener("click", (e) => {
+    if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+  }, true);
+
+  setup();
+  addEventListener("resize", setup);
+  addEventListener("orientationchange", setup);
+  if (on && !sessionStorage.getItem("stone-zone:hint")) {
+    sessionStorage.setItem("stone-zone:hint", "1");
+    const hint = document.createElement("p");
+    hint.className = "zoom-hint";
+    hint.textContent = "pinch to zoom · drag to look around";
+    stage.append(hint);
+    setTimeout(() => hint.remove(), 4200);
+  }
+})();
+</script>
+"""
+
+
 def render_library(posts: list) -> None:
     """The front page: a room in a circle of firelight, with every essay a
     book on its shelves."""
@@ -548,6 +1357,7 @@ def render_library(posts: list) -> None:
     books = "".join(_book(*b) for b in _shelve(posts))
     embers = "".join(f'<span class="ember ember--{c}" aria-hidden="true"></span>' for c in "abcd")
     fx, fy, fw, fh = pixelroom.FIRE_BOX
+    sx, sy, sd = pixelroom.SPIDER
     body = (
         '<main class="stage">'
         # No words on the page: the name is for screen readers only.
@@ -561,12 +1371,19 @@ def render_library(posts: list) -> None:
         f'{_place("flames", pixelroom.FIRE_BOX)}'
         f'<span class="embers" style="--x:{fx};--y:{fy};--w:{fw};--h:{fh}" aria-hidden="true">{embers}</span>'
         f'{_place("rain", pixelroom.WINDOW_GLASS)}'
+        f'<span class="steam" style="--x:{pixelroom.STEAM[0]};--y:{pixelroom.STEAM[1]}" aria-hidden="true">'
+        '<i></i><i></i><i></i></span>'
         f'{_stirrer("cat", pixelroom.CAT_BOX, len(pixelroom.CAT_POSES))}'
         f'{_stirrer("painting", pixelroom.PAINTING_BOX, len(pixelroom.PAINTING_TILTS))}'
+        f'<span class="spider" style="--x:{sx};--y:{sy};--drop:{sd}" aria-hidden="true"><i></i></span>'
         f'<nav class="books" aria-label="Essays">{books}</nav>'
+        '<nav class="board" aria-label="Elsewhere">'
+        f'{"".join(_poster(n, box) for n, box in pixelroom.POSTERS)}</nav>'
+        f'{_note(quote_of_the_day())}'
+        '<div class="tip" aria-hidden="true" hidden><b></b><small></small></div>'
         "</div>"
         "</main>\n"
-        f"{_BOOK_JS}{_PICK_JS}"
+        f"{_BOOK_JS}{_ZOOM_JS}{_PICK_JS}{_TIP_JS}{_QUOTE_JS}{_SYNC_JS}"
     )
     emit("index.html", body, "stone zone", body_class="is-library")
     print(f"  {len(posts)} book(s) -> _site/index.html")
