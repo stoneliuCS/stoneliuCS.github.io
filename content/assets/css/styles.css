@@ -179,8 +179,8 @@ body.is-essay {
   z-index: 2;
   left: 58%;
   top: 50%;
-  width: min(760px, 50vw);
-  height: min(62vh, 620px);
+  width: min(820px, 54vw);
+  height: min(60vh, 640px);
   font-family: "Pixelify Sans", var(--font-body);
   transform: translate(-50%, -50%);
   /* The book itself, everything but the words, is drawn by _READ_JS into
@@ -211,7 +211,7 @@ body.is-essay {
 }
 .lit--a { animation: flicker 1.6s ease-in-out infinite; }
 /* Its shadow on the table, thrown away from the fire. */
-.open-book .lit--b { filter: drop-shadow(calc(4 * var(--u)) calc(2 * var(--u)) 0 rgba(11, 10, 20, 0.55)); }
+.open-book .lit--b { filter: drop-shadow(var(--u) calc(3 * var(--u)) 0 rgba(11, 10, 20, 0.5)); }
 .leaf {
   position: relative;
   min-height: 0;
@@ -352,6 +352,18 @@ body.is-essay {
 .is-spread .folio { left: 50%; text-align: right; }
 
 /* The mug on the table, beside the book, toward the fire, steaming. */
+/* The fire in the hearth, seen from the chair: the front page's flames. */
+.seat-flames {
+  position: absolute;
+  left: calc(var(--x) * var(--px));
+  top: calc(var(--y) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height: calc(var(--h) * var(--px));
+  background: url("/assets/room/flames.png") 0 0 / 800% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: burn 1.6s steps(8) infinite;
+}
+
 .desk-mug {
   --mp: var(--room-px, 6px);
   position: absolute;
@@ -359,26 +371,128 @@ body.is-essay {
   top: 40vh;
   width: calc(34 * var(--mp));
   height: calc(36 * var(--mp));
-  filter: drop-shadow(calc(2 * var(--mp)) var(--mp) 0 rgba(11, 10, 20, 0.55));
+  filter: drop-shadow(calc(1 * var(--mp)) var(--mp) 0 rgba(11, 10, 20, 0.55));
 }
 .desk-mug i {
   position: absolute;
-  left: calc(12 * var(--mp));
-  top: calc(6 * var(--mp));
+  left: calc(14 * var(--mp));
+  top: calc(2 * var(--mp));
   width: var(--mp);
   height: calc(2 * var(--mp));
   background: rgba(240, 232, 220, 0.75);
   opacity: 0;
   animation: mug-steam 3s steps(10) infinite;
 }
-.desk-mug i:nth-child(2) { left: calc(8 * var(--mp)); animation-delay: 1s; }
-.desk-mug i:nth-child(3) { left: calc(5 * var(--mp)); animation-delay: 2s; }
+.desk-mug i:nth-child(2) { left: calc(10 * var(--mp)); animation-delay: 1s; }
+.desk-mug i:nth-child(3) { left: calc(18 * var(--mp)); animation-delay: 2s; }
 @keyframes mug-steam {
   0% { transform: translate(0, 0); opacity: 0; }
   15% { opacity: 1; }
   45% { transform: translate(var(--mp), calc(-5 * var(--mp))); }
   75% { transform: translate(calc(-1 * var(--mp)), calc(-9 * var(--mp))); opacity: 0.6; }
   100% { transform: translate(0, calc(-13 * var(--mp))); opacity: 0; }
+}
+
+/* --------------------------------------------------------------------------
+   Reading: words in the firelight. The room from the armchair stays behind
+   you, dark and out of focus, the fire still burning in it; the writing
+   sits over it in one clean column of warm cream type (Lora), the title in
+   the room's pixel face, and scrolls as a page does.
+-------------------------------------------------------------------------- */
+body.is-reading {
+  padding: 0;
+  min-height: 100dvh;
+  background: var(--night);
+  color: #e9dcc3;
+}
+body.is-reading .reading-room { position: fixed; inset: 0; overflow: hidden; }
+/* The front page's room exactly as it is there: the same scale, centred on
+   the screen, the reader laid over it. */
+body.is-reading .reading-room { display: flex; align-items: center; justify-content: center; }
+body.is-reading .frame--a { animation: none; }
+/* The dark comes in at the edges, and deepens over everything as you read
+   on past the fire (--dim, 0 to 1, set by _ROOM_JS as you scroll). */
+body.is-reading .reading-room::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 10, 20, calc(0.45 + 0.4 * var(--dim, 0)));
+}
+.reading {
+  position: relative;
+  z-index: 2;
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 30vh 1.5rem 36vh;
+}
+.prose {
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  line-height: 1.8;
+  text-shadow: 0 1px 2px rgba(11, 10, 20, 0.9), 0 0 12px rgba(11, 10, 20, 0.8);
+}
+.prose .opening { margin: 0 0 3rem; padding: 0; border: 0; }
+.prose .title {
+  font-family: "Pixelify Sans", var(--font-body);
+  font-size: 3rem;
+  line-height: 1.1;
+  font-weight: 600;
+  color: #f4d79a;
+  margin: 0 0 0.75rem;
+  text-shadow: 0 0 18px rgba(240, 150, 70, 0.35), 0 2px 0 rgba(11, 10, 20, 0.9);
+}
+.prose .byline {
+  font-family: "Pixelify Sans", var(--font-body);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  color: #a8957a;
+  margin: 0;
+}
+.prose p { margin: 0 0 1.4rem; }
+.prose h2, .prose h3, .prose h4 {
+  font-family: "Pixelify Sans", var(--font-body);
+  color: #f0cf91;
+  line-height: 1.25;
+  margin: 2.75rem 0 1rem;
+}
+.prose h2 { font-size: 1.7rem; }
+.prose h3 { font-size: 1.35rem; }
+.prose a { color: #f2b46b; text-decoration: underline; text-decoration-color: rgba(242, 180, 107, 0.45); text-underline-offset: 3px; }
+.prose a:hover { text-decoration-color: currentColor; }
+.prose strong { color: #f6ead2; font-weight: 600; }
+.prose em { font-style: italic; }
+.prose blockquote {
+  margin: 2rem 0;
+  padding: 0 0 0 1.25rem;
+  border-left: 3px solid rgba(240, 150, 70, 0.5);
+  color: #cdbd9f;
+  font-style: italic;
+}
+.prose ul, .prose ol { padding-left: 1.4rem; margin: 0 0 1.4rem; }
+.prose li { margin: 0.35rem 0; }
+.prose code { font-size: 0.9em; background: rgba(11, 10, 20, 0.55); padding: 0.1em 0.35em; border-radius: 3px; }
+.prose pre { background: rgba(11, 10, 20, 0.6); padding: 1rem 1.25rem; overflow-x: auto; border-radius: 4px; line-height: 1.5; }
+.prose pre code { background: none; padding: 0; }
+.prose img { max-width: 100%; height: auto; border-radius: 3px; }
+.prose hr { border: 0; text-align: center; margin: 3rem 0; }
+.prose hr::after { content: "* * *"; color: #a8957a; letter-spacing: 0.6em; }
+/* The end: a small ember. */
+.prose .fin { width: 6px; height: 6px; margin: 4rem auto 0; background: #f0a050; box-shadow: 0 0 10px 2px rgba(240, 140, 60, 0.6); }
+body.is-reading .back {
+  position: fixed;
+  z-index: 41;
+  top: 0.5rem;
+  left: 0.5rem;
+  width: 48px;
+  height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+}
+.arriving .reading { animation: page-in 0.6s steps(5) both; }
+@media (max-width: 640px) {
+  .reading { padding: 24vh 1.25rem 30vh; }
+  .prose { font-size: 1.1rem; line-height: 1.75; }
+  .prose .title { font-size: 2.2rem; }
 }
 
 /* The arrow is drawn as shadows of one small square, outside the link's own
@@ -397,7 +511,30 @@ body.is-essay .back {
 
 /* A phone: one leaf, the title at its head, the essay scrolling beneath;
    the book takes nearly the whole screen, and lies back a little less. */
+/* A document on the table: one sheet of copy paper, portrait (A4), the
+   rest of the sheaf under it; the frame round it is DOC_FRAME in
+   pixelroom.py (the sheets showing round the top one). */
+.open-book.is-doc {
+  height: min(60vh, 640px);
+  width: min(620px, 48vw);
+  border-width: calc(2 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+}
+.open-book.is-doc .lit {
+  left: calc(-3 * var(--u));
+  top: calc(-2 * var(--u));
+  width: calc(100% + 8 * var(--u));
+  height: calc(100% + 8 * var(--u));
+}
+.is-doc .lit--b { filter: drop-shadow(calc(2 * var(--u)) var(--u) 0 rgba(11, 10, 20, 0.5)); }
+.is-doc .pages { inset: 26px 32px 40px; }
+.is-doc .opening { border-bottom-style: solid; border-bottom-width: 1px; }
+/* The sheet being shuffled: the paper itself, with its own small shadow. */
+.is-doc .turn-sheet--all { background: none; }
+.turn-sheet.is-loose { box-shadow: var(--u) var(--u) 0 rgba(11, 10, 20, 0.4); }
+
 @media (max-width: 819px) {
+  .open-book.is-doc { width: 90vw; height: min(78dvh, calc(90vw * 1.414)); }
+  .is-doc .pages { inset: 22px 20px 40px; }
   .open-book {
     --u: 4px;
     width: 92vw;
@@ -674,7 +811,7 @@ body.is-essay .lit--a { animation: none; }
 
 /* Anything placed on the picture, in the room's art pixels; the picture
    itself has a margin of (--ox, --oy) around the room. */
-.flames, .embers, .rain, .book {
+.flames, .embers, .rain, .book, .doc {
   position: absolute;
   left: calc((var(--x) + var(--ox)) * var(--px));
   top: calc((var(--y) + var(--oy)) * var(--px));
@@ -1047,6 +1184,37 @@ body.is-essay .lit--a { animation: none; }
 .book--4 { --spine: #39598a; --band: #e9c26a; }
 .book--5 { --spine: #c8733a; --band: #3a1e10; }
 .book--6 { --spine: #6c4171; --band: #e9c26a; }
+
+/* A document on the shelf: a few loose sheets of copy paper lying flat,
+   seen edge-on, not quite squared up, so each sheet's edge shows as a line,
+   one sticking out a pixel on each side. Lit by the fire like the books. */
+.doc {
+  text-decoration: none;
+  filter: brightness(var(--b));
+  animation: book-flicker 1.6s ease-in-out infinite;
+  transition: transform 0.12s steps(2);
+}
+.doc i,
+.doc::before,
+.doc::after {
+  content: "";
+  position: absolute;
+  height: var(--px);
+  background: #e6e2d4;
+  box-shadow: 0 var(--px) 0 #a9a392;
+}
+.doc i { left: 0; right: var(--px); bottom: var(--px); }
+.doc::before { left: var(--px); right: 0; bottom: calc(3 * var(--px)); }
+.doc::after { left: calc(2 * var(--px)); right: calc(-1 * var(--px)); bottom: calc(5 * var(--px)); background: #f1eee4; }
+.doc:hover,
+.doc:focus-visible,
+.doc.is-lifted {
+  transform: translateY(calc(-2 * var(--px)));
+  filter: brightness(1.12);
+  animation: none;
+  outline: none;
+}
+.doc:focus-visible { box-shadow: 0 0 0 var(--px) var(--ember); }
 
 /* The largest whole-number scale the window can hold. */
 /* The picture's outer rows are only night, so a little of them may fall off

@@ -346,6 +346,7 @@ def _hearth(a: Art, tilt: float = 0.0):
     a.rect(58, -OY, 59, 98, mortar)
     a.rect(95, -OY, 96, 98, (70, 62, 58))
     _painting(a, tilt)
+    _sign(a)
     # Mantel shelf, its underside catching the fire.
     a.rect(52, 96, 102, 101, (96, 58, 36))
     a.rect(52, 96, 102, 97, (156, 104, 64))
@@ -383,6 +384,43 @@ def _hearth(a: Art, tilt: float = 0.0):
     a.rect(50, 138, 104, 139, (70, 62, 58))
     # The mantel shades the wall straight above it from the fire below.
     a.shadow([(58, 60), (96, 60), (96, 96), (58, 96)], 0.72)
+
+
+# The sign over the painting: (left, top, right, bottom) in room space.
+SIGN = (64, 44, 90, 53)
+# Its lettering: a 3x5 pixel face, "#" for ink.
+_LETTERS = {
+    "S": (".##", "#..", ".#.", "..#", "##."),
+    "t": (".#.", "###", ".#.", ".#.", ".##"),
+    "o": ("...", ".#.", "#.#", "#.#", ".#."),
+    "n": ("...", "##.", "#.#", "#.#", "#.#"),
+    "e": ("...", ".#.", "###", "#..", ".##"),
+}
+
+
+def _sign(a: Art):
+    """A sign hung on the chimney breast above the painting: white canvas
+    stretched in a thin dark frame, the name on it in ink, casting a little
+    shadow down and to the right on the brick."""
+    l, t, r, b = SIGN
+    # Painted in its own fixed colours, not run through the light and its
+    # dither, so the canvas stays a clean white and the letters crisp: a
+    # warm white, as the firelight would leave it.
+    frame, frame_lt, canvas, ink = (70, 44, 28), (122, 80, 50), (226, 218, 200), (36, 28, 26)
+    a.shadow([(l + 1, b), (r + 1, b), (r + 1, t + 1), (r, t + 1), (r, b - 1), (l + 1, b - 1)], 0.55)
+    a.rect(l, t, r, b, frame, layer="emit")
+    a.rect(l, t, r, t + 1, frame_lt, layer="emit")
+    a.rect(l + 1, t + 1, r - 1, b - 1, canvas, layer="emit")
+    word = "Stone"
+    width = 4 * len(word) - 1
+    x = l + 1 + ((r - l - 2) - width) // 2
+    y = t + 2
+    for ch in word:
+        for dy, row in enumerate(_LETTERS[ch]):
+            for dx, c in enumerate(row):
+                if c == "#":
+                    a.put(x + dx, y + dy, ink, layer="emit")
+        x += 4
 
 
 def _window(a: Art):
@@ -842,6 +880,10 @@ def _tabletop() -> list:
 # needs round the page, in art pixels (top, right, bottom, left): the
 # block's depth below, the spine to the left.
 BOOK_FRAME = (2, 2, 10, 6)
+# Round a loose document on the table: the sheets under the top one peek
+# out a little on every side, most toward the bottom right (top, right,
+# bottom, left), in art pixels.
+DOC_FRAME = (2, 5, 6, 3)
 
 
 def _mug_side(k: int = 2) -> list:
@@ -1236,7 +1278,4 @@ def write(out_dir: Path) -> None:
     _png(out_dir / "mug-top.png", _mug_top(), alpha=True)
     _png(out_dir / "tabletop.png", _tabletop(), alpha=True)
     _png(out_dir / "mug-side.png", _mug_side(), alpha=True)
-    aerial = _aerial_paint()
-    _png(out_dir / "aerial-a.png", _aerial_render(aerial, AERIAL_REACH))
-    _png(out_dir / "aerial-b.png", _aerial_render(aerial, AERIAL_REACH * FIRE_LOW))
     _png(out_dir / "hearth.png", _strip([_render(_paint(), FIRE_REACH)], HEARTH_BOX))
