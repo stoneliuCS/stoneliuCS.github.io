@@ -100,10 +100,6 @@ SPIDER_SPRITE = (
 # The side table's mug: where its steam rises from (x, y), in room space.
 STEAM = (97, 139)
 
-# The reading table (the essay pages): the hearth is cropped from the room's
-# own render, so it's the same fireplace, with the flames laid over it at
-# FIRE_BOX. (x, y, w, h) in room space.
-HEARTH_BOX = (50, 86, 53, 54)
 
 # Where the animated layers go: the fire in the hearth, rain in the window.
 FIRE_BOX = (68, 117, 18, 16)    # x, y, w, h
@@ -208,7 +204,7 @@ def _tone(c, k):
 
 # --- The room -------------------------------------------------------------------
 
-def _paint(cat: dict | None = None, tilt: float = 0.0) -> Art:
+def _paint(cat: dict | None = None, tilt: float = 0.0, sign: float = 0.0) -> Art:
     a = Art(CW, CH)
 
     # Wall: deep green paper, a fine stripe and a small gold diamond motif.
@@ -266,7 +262,7 @@ def _paint(cat: dict | None = None, tilt: float = 0.0) -> Art:
     a.ellipse(100, 160, 14, 2.6, (198, 146, 78))
     a.ellipse(100, 160, 9, 1.6, (130, 46, 38))
 
-    _hearth(a, tilt)
+    _hearth(a, tilt, sign)
     _window(a)
     _bookcase(a)
     _board(a)
@@ -328,7 +324,7 @@ def _painting(a: Art, tilt: float):
     a.put(nx, ny, (150, 150, 160))
 
 
-def _hearth(a: Art, tilt: float = 0.0):
+def _hearth(a: Art, tilt: float = 0.0, sign: float = 0.0):
     stone, mortar = (128, 116, 106), (82, 74, 70)
 
     def masonry(x, y, x0=56):
@@ -346,7 +342,7 @@ def _hearth(a: Art, tilt: float = 0.0):
     a.rect(58, -OY, 59, 98, mortar)
     a.rect(95, -OY, 96, 98, (70, 62, 58))
     _painting(a, tilt)
-    _sign(a)
+    _sign(a, sign)
     # Mantel shelf, its underside catching the fire.
     a.rect(52, 96, 102, 101, (96, 58, 36))
     a.rect(52, 96, 102, 97, (156, 104, 64))
@@ -386,8 +382,14 @@ def _hearth(a: Art, tilt: float = 0.0):
     a.shadow([(58, 60), (96, 60), (96, 96), (58, 96)], 0.72)
 
 
-# The sign over the painting: (left, top, right, bottom) in room space.
+# The sign over the painting: (left, top, right, bottom) in room space, the
+# nail it hangs from, and the window onto it for its swing (x, y, w, h),
+# wide enough for the sign at its steepest (the painting's tilts).
 SIGN = (64, 44, 90, 53)
+SIGN_NAIL = (77, 39)
+SIGN_BOX = (61, 37, 34, 20)
+# Its swing, the painting's (the same count keeps the same rhythm).
+SIGN_TILTS = PAINTING_TILTS
 # Its lettering: a 3x5 pixel face, "#" for ink.
 _LETTERS = {
     "S": (".##", "#..", ".#.", "..#", "##."),
@@ -398,29 +400,80 @@ _LETTERS = {
 }
 
 
-def _sign(a: Art):
-    """A sign hung on the chimney breast above the painting: white canvas
-    stretched in a thin dark frame, the name on it in ink, casting a little
-    shadow down and to the right on the brick."""
+def _sign(a: Art, tilt: float = 0.0):
+    """A sign on a wire from a nail on the chimney breast, above the
+    painting: an old canvas, off-white, stretched in a worn wooden frame,
+    the name brushed on it in ink, casting a little shadow on the brick.
+    Swung by `tilt` degrees on its wire."""
     l, t, r, b = SIGN
-    # Painted in its own fixed colours, not run through the light and its
-    # dither, so the canvas stays a clean white and the letters crisp: a
-    # warm white, as the firelight would leave it.
-    frame, frame_lt, canvas, ink = (70, 44, 28), (122, 80, 50), (226, 218, 200), (36, 28, 26)
-    a.shadow([(l + 1, b), (r + 1, b), (r + 1, t + 1), (r, t + 1), (r, b - 1), (l + 1, b - 1)], 0.55)
-    a.rect(l, t, r, b, frame, layer="emit")
-    a.rect(l, t, r, t + 1, frame_lt, layer="emit")
-    a.rect(l + 1, t + 1, r - 1, b - 1, canvas, layer="emit")
+    w, h = r - l, b - t
     word = "Stone"
-    width = 4 * len(word) - 1
-    x = l + 1 + ((r - l - 2) - width) // 2
-    y = t + 2
-    for ch in word:
+    ink_x = 1 + ((w - 2) - (4 * len(word) - 1)) // 2
+    ink = set()
+    for i, ch in enumerate(word):
         for dy, row in enumerate(_LETTERS[ch]):
             for dx, c in enumerate(row):
                 if c == "#":
-                    a.put(x + dx, y + dy, ink, layer="emit")
-        x += 4
+                    ink.add((ink_x + 4 * i + dx, 2 + dy))
+    wood, canvas = (92, 58, 36), (222, 212, 190)
+
+    # Painted in its own fixed colours, not run through the light and its
+    # dither, so it keeps its texture crisp; the shading is drawn in: the
+    # firelight from below warms the lower canvas, the frame's lip shades
+    # the top, the canvas yellows toward its edges, with a few foxing spots
+    # and a weave, and the ink lies unevenly where the brush ran dry.
+    def pic(lx, ly):
+        if lx in (0, w - 1) or ly in (0, h - 1):
+            grain = 0.8 + 0.3 * _hash(lx // 3, ly, 7)
+            if ly == 0:
+                grain *= 1.3             # top edge catches the light
+            elif ly == h - 1:
+                grain *= 1.12            # underside lit by the fire
+            elif lx == w - 1:
+                grain *= 0.8
+            return _tone(wood, grain)
+        if (lx, ly) in ink:
+            k = _hash(lx, ly, 3)
+            return (40, 30, 28) if k < 0.6 else (58, 42, 36) if k < 0.88 else (84, 64, 52)
+        edge = min(lx - 1, w - 2 - lx, ly - 1, h - 2 - ly)
+        k = 0.95 + 0.05 * ((lx + ly) % 2) + 0.05 * (_hash(lx, ly, 1) - 0.5)
+        if edge == 0:
+            k *= 0.9
+        if ly == 1:
+            k *= 0.88                    # under the frame's lip
+        c = _tone(canvas, k)
+        warm = 0.06 + 0.1 * ly / h      # firelight from below
+        c = tuple(round(v + (q - v) * warm) for v, q in zip(c, (250, 186, 120)))
+        if _hash(lx, ly, 9) > 0.95 and edge > 0:
+            c = _tone((206, 182, 140), k)   # foxing
+        # Next to a letter, the ink has bled a little into the weave.
+        if any((lx + dx, ly + dy) in ink for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) \
+                and _hash(lx, ly, 5) > 0.7:
+            c = _tone(c, 0.86)
+        return c
+
+    # Tilted as pixel art tilts a board: each column of it kept whole and
+    # stepped up or down, so the name stays legible; the whole board swung
+    # a little sideways on its wire, as a pendulum would.
+    nx, ny = SIGN_NAIL
+    slope = math.tan(math.radians(tilt))
+    sx = -round((t + h / 2 - ny) * math.sin(math.radians(tilt)))
+
+    def drop(lx):
+        return round((lx + 0.5 - w / 2) * slope)
+
+    a.shadow([(l + sx + 1, t + drop(0) + 1), (r + sx + 1, t + drop(w - 1) + 1),
+              (r + sx + 1, b + drop(w - 1) + 1), (l + sx + 1, b + drop(0) + 1)], 0.55)
+    for lx in range(w):
+        for ly in range(h):
+            a.put(l + sx + lx, t + drop(lx) + ly, pic(lx, ly), layer="emit")
+    # The wire, nail to the frame's top corners, and the nail.
+    for lx in (2, w - 3):
+        ex, ey = l + sx + lx, t + drop(lx)
+        for k in range(1, 8):
+            f = k / 8
+            a.put(round(nx + (ex - nx) * f), round(ny + (ey - ny) * f), (60, 46, 34))
+    a.put(nx, ny, (150, 150, 160))
 
 
 def _window(a: Art):
@@ -816,391 +869,6 @@ def _rain() -> list:
             for y in range(th)]
 
 
-def _desk() -> list:
-    """A tile of the reading table's top, seen from above: three long oak
-    boards, each its own shade, with streaks of grain running along them and
-    a dark seam between; one board has a joint. Tiles seamlessly both ways."""
-    tw, bh = 160, 12
-    boards = ((108, 66, 40), (98, 60, 36), (114, 72, 44))
-    rows = []
-    for y in range(3 * bh):
-        b, by = divmod(y, bh)
-        row = []
-        for x in range(tw):
-            c = boards[b]
-            if by == bh - 1:
-                c = (56, 34, 22)
-            elif b == 1 and x == 97:
-                c = (62, 38, 24)
-            elif _hash(x // 11 + b * 7, by, b) > 0.8:
-                c = _tone(c, 0.88)
-            elif _hash(x // 17 + b * 3, by, b + 5) > 0.9:
-                c = _tone(c, 1.08)
-            elif by == 0:
-                c = _tone(c, 1.1)
-            row.extend(c)
-        rows.append(row)
-    return rows
-
-
-def _tabletop() -> list:
-    """The side table's round top seen up close, as if you were standing at
-    it: the far curve of its edge, and its boards running toward you, lit
-    from the left by the fire and dithered like the room. Clear outside the
-    table, and it runs off the bottom of the image (and of the screen)."""
-    w, h = 200, 50
-    cx, cy, rx, ry = 100, 64, 104, 60
-    boards = ((124, 76, 46), (114, 70, 42), (130, 82, 50), (118, 72, 44))
-    rows = []
-    for y in range(h):
-        row = []
-        for x in range(w):
-            e = math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
-            if e > 1:
-                row.extend((0, 0, 0, 0))
-                continue
-            # Boards converge a little toward the far edge.
-            xb = cx + (x + 0.5 - cx) * (1.25 - 0.25 * y / h)
-            b = int(xb // 26)
-            c = boards[b % len(boards)]
-            if xb % 26 < 1.2:
-                c = (70, 42, 26)
-            elif _hash(int(xb) // 3, y // 4 + b, 21) > 0.86:
-                c = _tone(c, 0.88)
-            if e > 0.965:
-                c = (176, 118, 72) if y < cy - ry * 0.7 else (84, 50, 30)   # the rim
-            light = 0.3 + 0.42 * (1 - x / w) + 0.12 * (y / h)
-            lvl = min(LEVELS - 1, int(light * (LEVELS - 1) + (BAYER[y % 4][x % 4] + 0.5) / 16))
-            row.extend((*_shade(c, lvl / (LEVELS - 1)), 255))
-        rows.append(row)
-    return rows
-
-
-# The open book seen from above (drawn by build.py's _READ_JS): the room it
-# needs round the page, in art pixels (top, right, bottom, left): the
-# block's depth below, the spine to the left.
-BOOK_FRAME = (2, 2, 10, 6)
-# Round a loose document on the table: the sheets under the top one peek
-# out a little on every side, most toward the bottom right (top, right,
-# bottom, left), in art pixels.
-DOC_FRAME = (2, 5, 6, 3)
-
-
-def _mug_side(k: int = 2) -> list:
-    """The mug in three-quarter view from above, to match the book: you
-    look down into it, so its mouth is a wide ellipse, the rim lit on the
-    fire's side, tea inside catching the fire; below, the body is a short
-    cylinder, bright on the fire's side and falling into shadow on the
-    other, with a red band round it; the handle in shadow on the right.
-    Drawn k times as finely as the room's own mug, so it's in proportion
-    with the book lying next to it."""
-    w, h = 17 * k, 18 * k
-    cx, top, bot, rx, ry = 7 * k, 4.5 * k, 13.5 * k, 6 * k, 3.6 * k
-    clear, line = (0, 0, 0, 0), (52, 34, 26, 255)
-    cream = (240, 228, 204)
-    band = (176, 58, 46)
-    rows = []
-    for y in range(h):
-        row = []
-        for x in range(w):
-            px, py = x + 0.5, y + 0.5
-            e_top = ((px - cx) / rx) ** 2 + ((py - top) / ry) ** 2
-            e_bot = ((px - cx) / rx) ** 2 + ((py - bot) / ry) ** 2
-            body = abs(px - cx) <= rx and top <= py <= bot or e_bot <= 1
-            c = clear
-            nx = max(-1.0, min(1.0, (px - cx) / rx))
-            if e_top <= 1:
-                # Looking in: the tea sits well down, so the far wall shows
-                # above it; that wall is lit across from the fire, the near
-                # one in the rim's shadow, as is the tea's fire-side edge.
-                inner = ((px - cx) / (rx - 1.3 * k)) ** 2 + ((py - top - 0.9 * k) / (ry - 1.4 * k)) ** 2
-                if e_top > 0.84:
-                    lip = 1.12 if px < cx and py < top + 0.5 * k else 0.98 if px < cx else 0.78
-                    c = line if py > top + 0.6 * k and px > cx + 1.5 * k else (*_tone(cream, lip), 255)
-                elif inner <= 1:
-                    glint = ((px - (cx + 1.6 * k)) / (1.1 * k)) ** 2 + ((py - (top + 0.4 * k)) / (0.45 * k)) ** 2 <= 1
-                    shade = 0.62 if nx < -0.45 else 1.0 if py > top + 0.6 * k else 0.82
-                    c = (226, 156, 88, 255) if glint else (*_tone((100, 56, 30), shade), 255)
-                    if inner > 0.78 and py < top + 0.9 * k:
-                        c = (*_tone((100, 56, 30), 0.55), 255)   # the edge where tea meets wall
-                else:
-                    c = (*_tone(cream, 0.62 if px < cx else 0.95), 255)   # the inside wall
-            elif body:
-                # A cylinder lit from the fire's side: diffuse light falling
-                # round it, a highlight near the lit edge, the core of the
-                # shadow, then a little light bounced back at the far edge;
-                # stepped, as pixel art is, and dithered between steps.
-                diffuse = max(0.0, -nx * 0.75 + math.sqrt(max(0.0, 1 - nx * nx)) * 0.62)
-                tone = 0.4 + 0.66 * diffuse
-                if -0.78 < nx < -0.5:
-                    tone += 0.16
-                if nx > 0.82:
-                    tone += 0.1
-                if py > bot + 0.2 * ry:
-                    tone *= 0.82                                  # where it meets the table
-                step = 0.11
-                tone = (math.floor(tone / step + (BAYER[y % 4][x % 4] + 0.5) / 16)) * step
-                off = 0.6 * ry * math.sqrt(max(0.0, 1 - nx * nx))  # bands follow the curve round
-                base = band if 7.2 * k + off <= py < 9.2 * k + off else cream
-                c = (*_tone(base, tone), 255)
-                if abs(px - cx) > rx - 0.7 or (e_bot > 0.8 and py > bot):
-                    c = line
-            elif 13 * k <= x < 16 * k and 7 * k <= y < 14 * k:
-                hole = 13 * k + 1 <= x < 15 * k - 1 and 8.5 * k <= y < 12.5 * k
-                edge = x >= 16 * k - 1 or y < 7 * k + 1 or y >= 14 * k - 1
-                if hole:
-                    c = clear
-                elif edge:
-                    c = line
-                else:
-                    # the handle: its top catches light, its outer side less,
-                    # its underside in shadow
-                    t = 0.92 if y < 8.5 * k else 0.5 if y >= 12.5 * k else 0.72 if x < 15 * k - 1 else 0.6
-                    c = (*_tone(cream, t), 255)
-            row.extend(c)
-        rows.append(row)
-    return rows
-
-
-# --- The table from above (the essay pages) ------------------------------------
-# The same corner of the room seen from overhead, as if you were standing
-# over the side table: the table in the middle, on the rug; the hearth at
-# the top left with the fire at its back; the cat curled on the rug toward
-# the fire; a corner of the armchair at the top right. Lit by the same model
-# as the room, from the fire. Coordinates are its own art pixels.
-AERIAL = (240, 150)             # width, height
-AERIAL_FIRE = (30, 6)           # the fire, at the back of the hearth
-AERIAL_REACH = 96               # the fire's reach here (the view is closer)
-AERIAL_TABLE = (150, 86, 100)   # centre x, y and radius of the table's top
-
-
-def _cat_part(px, py):
-    """Which part of the overhead cat (as an ellipse cx, cy, rx, ry) a point
-    is on, the head over the body over the tail, or None."""
-    if math.hypot((px - 32) / 5, (py - 68) / 4.5) <= 1:
-        return (32, 68, 5, 4.5)
-    if (int(px), int(py)) in ((29, 63), (30, 63), (35, 63), (36, 63), (29, 64), (30, 64), (35, 64), (36, 64)):
-        return (32, 68, 5, 4.5)
-    if math.hypot((px - 40) / 11, (py - 74) / 9) <= 1:
-        return (40, 74, 11, 9)
-    if 1.0 < math.hypot((px - 42) / 13, (py - 76) / 10) <= 1.2 and py > 76:
-        return (42, 76, 13.6, 11)
-    return None
-
-
-def _aerial_paint():
-    """Base colours, self-lit pixels and shadows for the overhead view."""
-    aw, ah = AERIAL
-    base = [[(0, 0, 0)] * aw for _ in range(ah)]
-    emit = [[None] * aw for _ in range(ah)]
-    occl = [[1.0] * aw for _ in range(ah)]
-    tx, ty, tr = AERIAL_TABLE
-
-    oak = (124, 76, 46)
-    rug_rings = ((1.0, (92, 34, 32)), (0.95, (176, 96, 52)), (0.86, (130, 46, 38)),
-                 (0.79, (198, 146, 78)), (0.73, (54, 86, 84)))
-    stone = (128, 116, 106)
-    vel, vel_lt, vel_dk = (150, 50, 44), (212, 100, 68), (84, 26, 30)
-    fur, fur_rim = (26, 22, 32), (190, 116, 80)
-    for y in range(ah):
-        for x in range(aw):
-            px, py = x + 0.5, y + 0.5
-            # Floorboards, running across, each its own shade, ends staggered.
-            row = y // 8
-            off = (row * 37) % 60
-            c = _tone(oak, 0.88 + 0.22 * _hash(row, (x + off) // 60, 2))
-            if y % 8 == 7 or (x + off) % 60 == 0:
-                c = (78, 46, 28)
-            # The rug: an oval of rings with a patterned field.
-            e = math.hypot((px - 140) / 150, (py - 110) / 90)
-            for k, ring in rug_rings:
-                if e <= k:
-                    c = ring
-            if e <= 0.73 and (x + 2 * y) % 8 == 0:
-                c = (210, 168, 98)
-            # The hearth, seen from above and in front: a raised stone slab
-            # of bevelled stones (each lit on its fire side, shadowed on the
-            # other), darker where it tucks in against the wall, warmed by
-            # the glow spilling out of the firebox; its front and side faces
-            # drop to the floor, darkening as they go down. Two pilasters
-            # stand up either side of the firebox, their inner faces lit by
-            # the fire; the firebox is recessed, its walls angling in.
-            if x < 66 and y < 22:
-                sx_, sy_ = (x + (y // 6) % 2 * 4) % 9, y % 6
-                c = _tone(stone, 0.86 + 0.3 * _hash(x // 9 + (y // 6) % 2, y // 6, 5))
-                if sy_ == 0 or sx_ == 0:
-                    c = _tone(c, 1.16)                   # the bevel's lit edge
-                elif sy_ == 4 or sx_ == 7:
-                    c = _tone(c, 0.74)                   # its shadowed edge
-                if sy_ == 5 or sx_ == 8:
-                    c = (64, 56, 52)                     # mortar
-                c = _tone(c, 0.72 + 0.28 * min(1, y / 8))   # tucked under the wall, less light
-                glow = max(0.0, 1 - math.hypot((px - 30) / 26, (py - 10) / 10))
-                c = tuple(round(ch + (t - ch) * 0.45 * glow) for ch, t in zip(c, (236, 150, 80)))
-            if x < 66 and 22 <= y < 27:                  # the slab's front face
-                c = _tone(stone, (1.12, 0.78, 0.68, 0.58, 0.48)[y - 22])
-                if y > 22 and (x + 4 * (y > 24)) % 11 == 10:
-                    c = (52, 46, 42)
-                if y == 26:
-                    c = (40, 34, 32)
-            if 62 <= x < 66 and y < 27:                  # its side face, the fire's far side
-                c = _tone(stone, (1.0, 0.62, 0.52, 0.42)[x - 62])
-                if y >= 22:
-                    c = _tone(c, 0.8)
-            for p0 in (2, 50):                           # the pilasters
-                if p0 <= x < p0 + 8 and y < 15:
-                    if y < 10:                           # the top, bevelled
-                        c = _tone(stone, 1.2)
-                        if y == 9 or x == p0 or x == p0 + 7:
-                            c = _tone(stone, 0.95)
-                        if y == 0:
-                            c = _tone(stone, 0.7)
-                    else:                                # the face, falling to the slab
-                        c = _tone(stone, (0.8, 0.68, 0.6, 0.52, 0.44)[y - 10])
-                    inner = x == p0 + 7 if p0 == 2 else x == p0
-                    if inner and y < 15:
-                        c = (196, 140, 96)               # the side that faces the fire
-            if y < 3 and 10 <= x < 50:                   # the wall above the opening
-                c = (56, 48, 46)
-            fire_x0 = 10 + max(0, 3 - y // 2)            # the opening narrows toward the back
-            fire_x1 = 50 - max(0, 3 - y // 2)
-            if 10 <= x < 50 and 3 <= y < 10:
-                if x < fire_x0 or x >= fire_x1:
-                    c = (150, 104, 76) if x < 30 else (118, 82, 62)   # the inner walls, firelit
-                else:
-                    fx, fy = AERIAL_FIRE
-                    heat = max(0.0, 1 - math.hypot((px - fx) / 18, (py - fy) / 5))
-                    q = heat * 4 + (BAYER[y % 4][x % 4] + 0.5) / 16 - 0.5
-                    ramp = ((34, 12, 12), (74, 22, 16), (132, 40, 20), (196, 78, 32), (236, 128, 50))
-                    emit[y][x] = ramp[max(0, min(4, round(q)))] if y > 3 else (30, 20, 20)
-                    if y in (7, 8) and 16 <= x < 44 or y == 5 and 20 <= x < 40:
-                        emit[y][x] = (52, 28, 20) if (x + y) % 5 else (250, 170, 80)   # the logs
-            # The armchair's corner, top right: its back along the top, an
-            # arm down the side, the seat between.
-            if x >= 228 and y < 24:
-                c = vel_lt
-                if y < 9:
-                    c = vel_dk
-                elif x < 234:
-                    c = vel
-                if x == 228 or y == 23:
-                    c = (246, 156, 96) if x == 228 else vel_dk
-            # The cat, curled on the rug toward the fire: shaded as a round
-            # form, after the rest (see below).
-            if _cat_part(px, py):
-                c = fur
-            base[y][x] = c
-    # The cat, modelled: each part a dome, lightest where it faces up and
-    # toward the fire, sinking to near black at its far, lower edge; the
-    # head set off from the body by a dark crease; pink in the ears; the
-    # tail a lit ridge; the fire's rim along its edge; its shadow on the rug.
-    tones = ((10, 9, 16), (24, 20, 30), (42, 35, 48), (68, 56, 68), (104, 84, 90))
-    for y in range(56, 92):
-        for x in range(20, 60):
-            px, py = x + 0.5, y + 0.5
-            part = _cat_part(px, py)
-            if not part:
-                if _cat_part(px - 3, py - 3):
-                    occl[y][x] = min(occl[y][x], 0.5)
-                continue
-            cx, cy, rx, ry = part
-            dx, dy = (px - cx) / rx, (py - cy) / ry
-            dome = math.sqrt(max(0.0, 1 - min(1.0, dx * dx + dy * dy)))
-            lit = 0.55 * dome + 0.45 * max(0.0, -(dx * 0.35 + dy * 0.95))   # up, toward the fire
-            q = lit * 4 + (BAYER[y % 4][x % 4] + 0.5) / 16 - 0.5
-            base[y][x] = tones[max(0, min(4, round(q)))]
-            if part[0] == 40 and math.hypot((px - 32) / 6.2, (py - 68) / 5.6) <= 1:
-                base[y][x] = tones[0]                      # the crease round the head
-            if dx * dx + dy * dy > 0.72 and dy < -0.2:
-                base[y][x] = fur_rim                       # the fire on its edge
-    for x, y in ((30, 64), (35, 64)):
-        base[y][x] = (150, 84, 96)                         # inside the ears
-    for x, y in ((31, 69), (32, 69), (34, 69), (35, 69)):
-        base[y][x] = (90, 74, 62)                          # closed eyes
-    for y in range(ah):
-        for x in range(aw):
-            px, py = x + 0.5, y + 0.5
-            # The table's shadow on the rug, thrown away from the fire.
-            if math.hypot(px - tx - 7, py - ty - 6) <= tr:
-                occl[y][x] = 0.5
-            # The hearth's shadow on the floor, below and right of the slab,
-            # dense against it and thinning out (dithered, like the light).
-            dist = max(y - 27 if x < 66 else -1, x - 66 if y < 27 else -1,
-                       min(y - 27, x - 66) if x >= 66 and y >= 27 else -1)
-            if 0 <= dist < 6 and x < 72 and y < 33:
-                if dist < 3 or BAYER[y % 4][x % 4] < (6 - dist) * 3:
-                    occl[y][x] = min(occl[y][x], 0.35 + 0.08 * dist)
-            # The chair's shadow on the floor below it.
-            if 222 <= x < 228 and y < 28 or x >= 222 and 24 <= y < 30:
-                occl[y][x] = min(occl[y][x], 0.55)
-            # The table's top: boards running toward you, a rim round it.
-            d = math.hypot(px - tx, py - ty)
-            if d <= tr:
-                b = int((px - tx + tr) // 22)
-                c = _tone((132, 82, 50), 0.9 + 0.2 * _hash(b, 9))
-                if (px - tx + tr) % 22 < 1:
-                    c = (74, 44, 28)
-                elif _hash(x // 2, y // 9 + b, 4) > 0.9:
-                    c = _tone(c, 0.9)
-                if d > tr - 2:
-                    c = (176, 118, 72) if py < ty else (88, 52, 32)
-                base[y][x] = c
-                occl[y][x] = 1.0
-    return base, emit, occl
-
-
-def _aerial_render(paint, reach: float) -> list:
-    """Light the overhead view the way _render lights the room: dither from
-    the full fire, dim the weaker frame without changing the pattern."""
-    base, emit, occl = paint
-    aw, ah = AERIAL
-    fx, fy = AERIAL_FIRE
-
-    def lux_a(x, y, r):
-        return 0.12 + 0.88 / (1 + (math.hypot(x - fx, y - fy) / r) ** 2)
-    rows = []
-    for y in range(ah):
-        row = []
-        for x in range(aw):
-            if emit[y][x] is not None:
-                row.extend(emit[y][x])
-                continue
-            full = lux_a(x + 0.5, y + 0.5, AERIAL_REACH)
-            l = full * occl[y][x]
-            lvl = min(LEVELS - 1, int(l * (LEVELS - 1) + (BAYER[y % 4][x % 4] + 0.5) / 16))
-            dim = lux_a(x + 0.5, y + 0.5, reach) / full
-            row.extend(_shade(base[y][x], lvl / (LEVELS - 1) * dim))
-        rows.append(row)
-    return rows
-
-
-def _mug_top() -> list:
-    """The mug from above: a cream rim around a disc of tea with the fire
-    caught in it, and its handle."""
-    w, h, cx, cy, r = 18, 14, 7, 7, 6.2
-    clear, line = (0, 0, 0, 0), (58, 38, 28, 255)
-    rows = []
-    for y in range(h):
-        row = []
-        for x in range(w):
-            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
-            if d <= r - 2:
-                c = (210, 140, 80, 255) if (x, y) in ((5, 5), (6, 5), (5, 6)) else (84, 48, 28, 255)
-            elif d <= r - 0.9:
-                c = (238, 226, 200, 255) if x < cx + 2 else (196, 182, 156, 255)
-            elif d <= r:
-                c = line
-            elif 13 <= x <= 16 and 4 <= y <= 9:
-                hole = 14 <= x <= 15 and 6 <= y <= 7
-                edge = x == 16 or y in (4, 9)
-                c = clear if hole else line if edge else (214, 200, 174, 255)
-            else:
-                c = clear
-            row.extend(c)
-        rows.append(row)
-    return rows
-
-
 def _png(path: Path, rows: list, alpha: bool = False) -> None:
     channels = 4 if alpha else 3
     h, w = len(rows), len(rows[0]) // channels
@@ -1216,38 +884,6 @@ def _png(path: Path, rows: list, alpha: bool = False) -> None:
         + chunk(b"IEND", b""))
 
 
-def _frame() -> list:
-    """A 12 x 12 nine-slice for the reading page's border: a dark outline,
-    two pixels of lit walnut, a shadow line, gold studs at the corners, and
-    clipped outer corners so it reads as drawn rather than boxed."""
-    size, clear = 12, (0, 0, 0, 0)
-    outline, wood, wood_lt, inner = (34, 20, 16, 255), (96, 58, 36, 255), (150, 98, 60, 255), (52, 30, 20, 255)
-    gold, gold_lt = (214, 170, 84, 255), (252, 226, 150, 255)
-    rows = []
-    for y in range(size):
-        row = []
-        for x in range(size):
-            d = min(x, y, size - 1 - x, size - 1 - y)
-            cx, cy = min(x, size - 1 - x), min(y, size - 1 - y)
-            if cx == 0 and cy == 0:
-                c = clear
-            elif cx <= 2 and cy <= 2 and cx >= 1 and cy >= 1:
-                c = gold_lt if (cx, cy) == (1, 1) else gold
-            elif d == 0:
-                c = outline
-            elif d == 1:
-                c = wood_lt if (x < size / 2 or y < size / 2) and x <= y + 6 else wood
-            elif d == 2:
-                c = wood
-            elif d == 3:
-                c = inner
-            else:
-                c = clear
-            row.extend(c)
-        rows.append(row)
-    return rows
-
-
 def _strip(frames: list, box: tuple) -> list:
     """Crop the same box out of several full renders and lay the crops side
     by side, left to right, as one strip of animation frames."""
@@ -1259,9 +895,8 @@ def _strip(frames: list, box: tuple) -> list:
 def write(out_dir: Path) -> None:
     """Paint the room and write room-a.png and room-b.png (the same room at
     two strengths of firelight, alternated to make it flicker), flames.png
-    (a strip of animation frames), rain.png (a tile), frame.png (the
-    reading page's border), and cat-*.png and painting-*.png (strips of
-    frames for the things that move when pointed at, in both lights)."""
+    (a strip of animation frames), rain.png (a tile), and cat-*.png and
+    painting-*.png and sign-*.png (strips of frames for the things that move when pointed at, in both lights)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     art = _paint()
     for name, reach in (("a", FIRE_REACH), ("b", FIRE_REACH * FIRE_LOW)):
@@ -1270,12 +905,8 @@ def write(out_dir: Path) -> None:
         _png(out_dir / f"cat-{name}.png", _strip(cats, CAT_BOX))
         tilts = [_render(_paint(tilt=t), reach) for t in PAINTING_TILTS]
         _png(out_dir / f"painting-{name}.png", _strip(tilts, PAINTING_BOX))
+        signs = [_render(_paint(sign=t), reach) for t in SIGN_TILTS]
+        _png(out_dir / f"sign-{name}.png", _strip(signs, SIGN_BOX))
     _png(out_dir / "flames.png", _flames(), alpha=True)
     _png(out_dir / "rain.png", _rain(), alpha=True)
-    _png(out_dir / "frame.png", _frame(), alpha=True)
     _png(out_dir / "spider.png", _spider(), alpha=True)
-    _png(out_dir / "desk.png", _desk())
-    _png(out_dir / "mug-top.png", _mug_top(), alpha=True)
-    _png(out_dir / "tabletop.png", _tabletop(), alpha=True)
-    _png(out_dir / "mug-side.png", _mug_side(), alpha=True)
-    _png(out_dir / "hearth.png", _strip([_render(_paint(), FIRE_REACH)], HEARTH_BOX))
