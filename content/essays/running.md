@@ -20,11 +20,11 @@ why I built this habit of running, sometimes it feels like it just came out of n
 
 Of course, I owe an immense amount of credit to my cross country and track and field coaches during the latter half of
 my time during high school, as well as my teammates that have supported me and pushed me forward every single day to
-work harder. This little habit of carried over during my years in college, and while I do not run on a team anymore, I
-did it for myself and my mind.
+work harder. This little habit of carried over during my years in college, and
+while I do not run on a team anymore, I still do it for myself and my mind.
 
-One thing that I really love about running is the _mind_. The _mind_ is in a somewhat trance like state when I run, as
-if I'm a floating torso cruising down the streets and trails. It's a somewhat uncanny feeling that I have
+Indeed, the thing that I really love about running is the _mind_. The _mind_ is in a somewhat trance like state when I run, as
+if I'm a floating torso cruising down the streets. It's a somewhat uncanny feeling that I have
 gotten quite used to. However, in my opinion, the act of running is the ultimate form of freedom that one can achieve.
 What do I mean by this? Of course you can go faster and further in a car, a bicycle, or a plane if you choose to believe
 that freedom is merely the ability to go somewhere. But running does not involve those things. Running involves nothing 
@@ -33,12 +33,13 @@ that is what some people call the _Runner's High_. Usually this is not the case,
 that most, if not all runs are pretty unglamourous. Your drenched in sweat, your panting, your knees are shaking, your
 face is red, you don't really look all that presentable really. But what about your _mind_? Your body endures the pain
 of running physically, but your mind flourishes from the action of doing so. I find that every time I finish a run, my
-mood regulates, my temper is much milder, and I am able to think clearly (if only we could have a drug half as
-effective as the mere act of running!).
+mood regulates, my temper is much milder, and I am able to think clearly _(if only we could have a drug half as
+effective as the mere act of running!)_.
 
-I want to preface this by saying that I do not want to liken running to a drug. It is not a drug, it is a _life_. You do
+I want to preface this by saying that I do not want to liken running to a drug.
+It is not a drug, it is a _disclipline_. You do
 not get to experience the benefits of running without running, you must deliberately practice it day in and day out. A
 life is a combination of many things, and many of which are multifauceted. Being a runner does not mean you go for a
 run. If that was the case, the vast majority of people who _could_ run would call themselves runners. No, running is
-different. It requires consistent practice and disclipline. You are not a runner if you have run _once_ or could run.
+different. It requires consistent practice. You are not a runner if you have run _once_ or could run.
 You are a runner when you have built such a yearning in your body to know that running is apart of your _life_.
